@@ -673,6 +673,7 @@ class App:
         self.radio_model = model
         self.radio_var.set(model)
         i18n.set_setting("radio", model)
+        self._update_extras()
         self._redraw()
         return True
 
@@ -884,14 +885,32 @@ class App:
                 self._nes_img = self._photo(menu_gfx.load_logo(NES_LOGO, size=28, bg=bg))
         except Exception:
             self._doom_img = self._nes_img = None
-        ColorButton(col, "+ Doom", "secondary", self.add_doom, image=self._doom_img, pady=5).pack(fill="x")
-        ColorButton(col, t("+ Emulator NES"), "secondary", self.add_nes, image=self._nes_img,
-                    pady=5).pack(fill="x", pady=(6, 0))
-        ColorButton(col, t("Gry NES…"), "secondary", self.nes_games).pack(fill="x", pady=(6, 0))
+        b1 = ColorButton(col, "+ Doom", "secondary", self.add_doom, image=self._doom_img, pady=5)
+        b1.pack(fill="x")
+        b2 = ColorButton(col, t("+ Emulator NES"), "secondary", self.add_nes, image=self._nes_img, pady=5)
+        b2.pack(fill="x", pady=(6, 0))
+        b3 = ColorButton(col, t("Gry NES…"), "secondary", self.nes_games)
+        b3.pack(fill="x", pady=(6, 0))
         ColorButton(col, t("Przeczytaj najpierw"), "danger", self.doom_readme).pack(fill="x", pady=(6, 0))
+        self._extra_btns = (b1, b2, b3)
+        self._extra_note = ttk.Label(col, text=t("Doom i emulator NES są na razie tylko dla X6100."),
+                                     foreground=HINT, wraplength=200, justify="left")
+        self._update_extras()
+
+    def _update_extras(self):
+        """Doom and the NES emulator are X6100 builds: their buttons off for another radio"""
+        ok = self.radio_model == "x6100"
+        for b in getattr(self, "_extra_btns", ()):
+            b.state(["!disabled"] if ok else ["disabled"])
+        note = getattr(self, "_extra_note", None)
+        if note is not None:
+            if ok:
+                note.pack_forget()
+            else:
+                note.pack(anchor="w", pady=(6, 0))
 
     def add_nes(self):
-        if any(e["kind"] == "nes" for e in self.entries):
+        if self.radio_model != "x6100" or any(e["kind"] == "nes" for e in self.entries):
             return
         if len(self.entries) >= MAX_ENTRIES:
             messagebox.showwarning(APP, t("Menu ma najwyżej {n} pozycji (F1–F{n}).", n=MAX_ENTRIES))
@@ -918,7 +937,7 @@ class App:
         self._nes_win = NesGamesDialog(self, nes)
 
     def add_doom(self):
-        if any(e["kind"] == "doom" for e in self.entries):
+        if self.radio_model != "x6100" or any(e["kind"] == "doom" for e in self.entries):
             return
         if len(self.entries) >= MAX_ENTRIES:
             messagebox.showwarning(APP, t("Menu ma najwyżej {n} pozycji (F1–F{n}).", n=MAX_ENTRIES))
