@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * U-Boot's part of the X6200's device tree (sun8i-r16-x6200.dts, from AetherX6200Buildroot), for
+ * mainline U-Boot 2026.07; the same as the X6100's. U-Boot takes only the first <board>-u-boot.dtsi
+ * it finds, so the sunxi one is included here. The mmc2 alias goes, so the eMMC is mmc 1 in U-Boot
+ * as on the X6100 (the menu's "Xiegu from eMMC" entry reads mmc 1).
+ */
+
+#include "sunxi-u-boot.dtsi"
+
+/ {
+	aliases {
+		/delete-property/ mmc2;
+	};
+};

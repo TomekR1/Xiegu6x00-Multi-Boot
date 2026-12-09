@@ -2,7 +2,7 @@
 
     python -m x6100mb                      the window
     python -m x6100mb info IMAGE...        what each image holds
-    python -m x6100mb build -o OUT.img [--xiegu] [--default N] [--timeout S] [--data-mb MB] IMAGE...
+    python -m x6100mb build -o OUT.img [--radio x6200] [--xiegu] [--default N] [--timeout S] [--data-mb MB] IMAGE...
         IMAGE: a file, or a release to fetch: openx6x00@latest, openx6100@v1.2.0, r1cbu@latest
     python -m x6100mb catalog              the systems it can fetch, newest releases
     python -m x6100mb list                 the removable cards seen
@@ -13,7 +13,7 @@ import os
 import sys
 
 
-def _fetch(spec):
+def _fetch(spec, model=None):
     """'openx6x00@latest' or 'openx6100@v1.2.0': that release's image, fetched; (path, name)"""
     from . import catalog
     from .image import cache_dir
@@ -21,25 +21,25 @@ def _fetch(spec):
     src = next((x for x in catalog.SOURCES if x["id"] == sid.lower()), None)
     if src is None:
         raise SystemExit(f"{spec}: unknown system (known: {', '.join(x['id'] for x in catalog.SOURCES)})")
-    rels = catalog.releases(src)
+    rels = catalog.releases(src, model=model)
     if ver in ("", "latest"):
         rel = next((r for r in rels if not r["prerelease"]), rels[0] if rels else None)
     else:
         rel = next((r for r in rels if r["tag"].lstrip("v") == ver.lstrip("v")), None)
     if rel is None:
-        raise SystemExit(f"{spec}: no such release with an X6100 image")
+        raise SystemExit(f"{spec}: no such release with an {(model or 'x6100').upper()} image")
     print(f"fetching {catalog.label(src, rel)}: {rel['url']}", file=sys.stderr)
     return catalog.download(src, rel, cache_dir()), (src["name"], catalog.version_of(rel))
 
 
-def _load(paths):
+def _load(paths, model=None):
     from .image import SourceSystem, cache_dir, open_source
     out = []
     for p in paths:
         name = ver = None
         if "@" in p and not os.path.exists(p):
-            p, (name, ver) = _fetch(p)
-        raw = open_source(p, cache_dir())
+            p, (name, ver) = _fetch(p, model)
+        raw = open_source(p, cache_dir(), model=model)
         s = SourceSystem(p, raw)
         if name:
             s.name, s.version = name, ver
@@ -55,12 +55,16 @@ def cli(argv):
         from .writer import main_write_plan
         return main_write_plan(argv[1:])
     ap = argparse.ArgumentParser(prog="x6100mb", description="Xiegu Multi Patcher: multi-boot SD cards for the "
-                                 "Xiegu X6100", epilog="Aplikacja: SQ6RT, https://www.qrz.com/db/SQ6RT")
+                                 "Xiegu X6100 and X6200", epilog="Aplikacja: SQ6RT, https://www.qrz.com/db/SQ6RT")
     sub = ap.add_subparsers(dest="cmd")
+    radio = dict(choices=["x6100", "x6200"], help="the radio the card is for (default: the one the images "
+                 "are for, else the X6100)")
     i = sub.add_parser("info")
+    i.add_argument("--radio", **radio)
     i.add_argument("images", nargs="+")
     b = sub.add_parser("build")
     b.add_argument("-o", "--output", required=True)
+    b.add_argument("--radio", **radio)
     b.add_argument("--xiegu", action="store_true", help="an entry for Xiegu's system on the eMMC (last)")
     b.add_argument("--doom", action="store_true", help="the Doom easter egg (with the first system's kernel)")
     b.add_argument("--doom-rootfs", help="its root filesystem (.ext4.xz; default: the one in the app)")
@@ -83,21 +87,22 @@ def cli(argv):
     b.add_argument("--script-only", action="store_true", help="print the menu script, write nothing")
     b.add_argument("images", nargs="+")
     sub.add_parser("list")
-    sub.add_parser("catalog", help="the systems the app can fetch, with their newest releases")
+    c = sub.add_parser("catalog", help="the systems the app can fetch, with their newest releases")
+    c.add_argument("--radio", **radio)
     a = ap.parse_args(argv)
 
     if a.cmd == "info":
-        for s in _load(a.images):
+        for s in _load(a.images, a.radio):
             print(f"{s.name}\n  {s.summary()}\n  bootargs: {s.bootargs}")
             for w in s.warnings:
                 print("  warning:", w)
         return 0
     if a.cmd == "catalog":
         from . import catalog
-        for src in catalog.SOURCES:
-            print(f"{src['id']:10s} {src['name']} ({', '.join(r for r, _ in src['feeds'])})")
+        for src in catalog.sources(a.radio):
+            print(f"{src['id']:10s} {src['name']} ({', '.join(r for r, _ in catalog.feeds(src, a.radio))})")
             try:
-                for r in catalog.releases(src)[:5]:
+                for r in catalog.releases(src, model=a.radio)[:5]:
                     print(f"    {r['tag']:12s} {r['date']}  {r['size'] >> 20} MB{'  (test)' if r['prerelease'] else ''}"
                           + (f"  (file name guessed: {r['asset']})" if r.get("guessed") else ""))
             except catalog.CatalogError as e:
@@ -111,7 +116,7 @@ def cli(argv):
     if a.cmd == "build":
         from .compose import compose
         from .writer import Progress, write_image_file
-        systems = _load(a.images)
+        systems = _load(a.images, a.radio)
         names = a.names.split(",") if a.names else [s.name for s in systems]
         entries = [{"kind": "sd", "name": n, "sys": s, "version": getattr(s, "version", None),
                     "base": s.name if getattr(s, "version", None) else None} for n, s in zip(names, systems)]
@@ -139,7 +144,7 @@ def cli(argv):
         from .compose import resolve_extras
         entries = resolve_extras(entries, {"doom": a.doom_rootfs, "nes": a.nes_rootfs})
         plan = compose(entries, default=a.default - 1, timeout_s=a.timeout, data_mb=a.data_mb, uboot_from=ub,
-                       data_mode=a.data, graphics=not a.no_graphics, wait=a.wait)
+                       data_mode=a.data, graphics=not a.no_graphics, wait=a.wait, model=a.radio)
         if a.script_only:
             print(plan.script)
             return 0

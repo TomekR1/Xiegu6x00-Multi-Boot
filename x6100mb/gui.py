@@ -11,7 +11,8 @@ import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import backup, devices, i18n
-from .compose import name_entries, DOOM_LOGO, DOOM_NAME, NES_LOGO, NES_NAME, MAX_ENTRIES, MAX_SECS, XIEGU_DEFAULTS, compose, resolve_extras
+from .compose import name_entries, DOOM_LOGO, DOOM_NAME, NES_LOGO, NES_NAME, MAX_ENTRIES, MAX_SECS, XIEGU_DEFAULTS, compose, resolve_extras, xiegu_defaults
+from . import models
 from .i18n import t
 from .image import SourceSystem, cache_dir, open_source
 from .writer import Progress, write_device, write_image_file
@@ -431,6 +432,7 @@ class App:
 
     def _rebuild(self):
         keep = {n: getattr(self, n).get() for n in ("timeout", "data_mb", "data_mode", "show_adv", "wait", "status")}
+        self._radio_kept = self.radio_model
         xiegu = {k: v.get() for k, v in self.xiegu_vars.items()}
         card = self.card_box.current()
         self.top.destroy()
@@ -562,11 +564,20 @@ class App:
         self.show_adv = tk.BooleanVar(value=False)
         ttk.Checkbutton(opts, text=t("Zaawansowane: start systemu Xiegu z eMMC"), variable=self.show_adv,
                         command=self._toggle_adv).grid(row=4, column=0, columnspan=4, sticky="w", **pad)
+        # The radio the card is for: the first image added says it; a card holds one radio's systems
+        self.radio_model = getattr(self, "_radio_kept", None) or models.DEFAULT
+        ttk.Label(opts, text=t("Radio:")).grid(row=6, column=0, sticky="w", **pad)
+        self.radio_var = tk.StringVar(value=models.MODELS[self.radio_model]["label"])
+        self.radio_box = ttk.Combobox(opts, textvariable=self.radio_var, state="readonly", width=8,
+                                      values=[m["label"] for m in models.MODELS.values()])
+        self.radio_box.grid(row=6, column=1, sticky="w")
+        self.radio_box.bind("<<ComboboxSelected>>", lambda e: self.set_radio(
+            next(k for k, m in models.MODELS.items() if m["label"] == self.radio_var.get())))
         self.adv = ttk.Frame(opts)
         self.xiegu_vars = {}
         labels = {"xiegu_dev": "Urządzenie mmc", "xiegu_part": "Partycja", "xiegu_kernel": "Jądro",
                   "xiegu_fdt": "Plik .dtb", "xiegu_args": "bootargs"}
-        for i, (k, v) in enumerate(XIEGU_DEFAULTS.items()):
+        for i, (k, v) in enumerate(xiegu_defaults(self.radio_model).items()):
             ttk.Label(self.adv, text=(t(labels[k]) if k != "xiegu_args" else labels[k]) + ":").grid(row=i, column=0, sticky="w", padx=8, pady=1)
             var = tk.StringVar(value=v)
             ttk.Entry(self.adv, textvariable=var, width=52 if k == "xiegu_args" else 24).grid(
@@ -630,6 +641,29 @@ class App:
     def _wait_changed(self):
         self.timeout_box.state(["disabled"] if self.wait.get() else ["!disabled"])
         self._render()
+
+    def set_radio(self, model, quiet=False):
+        """The card for another radio: refused while systems of the other one are on the list; the eMMC
+        entry's settings become the radio's own unless they were changed by hand"""
+        if model == self.radio_model:
+            return True
+        if any(e["kind"] == "sd" and getattr(e.get("sys"), "model", None) not in (None, model)
+               and getattr(e.get("sys"), "donor", None) is None for e in self.entries):
+            if not quiet:
+                messagebox.showwarning(APP, t("Na liście są systemy dla {old}. Karta jest dla jednego radia: "
+                                              "usuń je, zanim wybierzesz {new}.",
+                                              old=models.MODELS[self.radio_model]["label"],
+                                              new=models.MODELS[model]["label"]))
+            self.radio_var.set(models.MODELS[self.radio_model]["label"])
+            return False
+        old = xiegu_defaults(self.radio_model)
+        for k, v in xiegu_defaults(model).items():
+            if self.xiegu_vars[k].get().strip() == old[k]:
+                self.xiegu_vars[k].set(v)
+        self.radio_model = model
+        self.radio_var.set(models.MODELS[model]["label"])
+        self._redraw()
+        return True
 
     def _toggle_adv(self):
         if self.show_adv.get():
@@ -802,7 +836,7 @@ class App:
     def _analyse(self, path, name=None):
         def unzip(done, total):
             self.q.put(("progress", "unzip", done, total, ""))
-        raw = open_source(path, cache_dir(), unzip)
+        raw = open_source(path, cache_dir(), unzip, model=self.radio_model)
         s = SourceSystem(path, raw)
         if name:
             s.name = name
@@ -1178,16 +1212,16 @@ class App:
     def _plan(self, card_bytes=None, data_files=None, settings=None):
         """The card; settings (taken on Tk's thread) let a job build it in its own thread"""
         from .image import bundled_uboot_path
-        if bundled_uboot_path() is None:
+        if bundled_uboot_path(self.radio_model) is None:
             # Without the menu's own U-Boot the card would take the first image's: no picture on the
             # screen and no F keys, only the default system after the countdown (issue #6)
-            raise ValueError(t("Ta kopia aplikacji nie ma w sobie U-Boota menu (x6100mb/data/u-boot-x6100-menu.bin), "
+            raise ValueError(t("Ta kopia aplikacji nie ma w sobie U-Boota menu dla tego radia (x6100mb/data/u-boot-{model}-menu.bin), "
                                "więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z "
-                               "zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd."))
+                               "zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.", model=self.radio_model))
         timeout, data_mb, xiegu, data_mode, wait = settings or self._all_settings()
         ents = resolve_extras([dict(e) for e in self.entries])
         return compose(ents, default=self.default, timeout_s=timeout, data_mb=data_mb, card_bytes=card_bytes,
-                       xiegu=xiegu, data_mode=data_mode, wait=wait, data_files=data_files)
+                       xiegu=xiegu, data_mode=data_mode, wait=wait, data_files=data_files, model=self.radio_model)
 
     def _all_settings(self):
         return self._settings() + (self.data_mode.get(), self.wait.get())
@@ -1396,6 +1430,15 @@ class App:
                     messagebox.showerror(APP, m[1])
                 elif m[1][0] == "added":
                     sy = m[1][1]
+                    sm = getattr(sy, "model", None)
+                    if sm and sm != self.radio_model:
+                        first = not any(e["kind"] == "sd" for e in self.entries)
+                        if not (first and self.set_radio(sm, quiet=True)):
+                            self.panel.rest("✕  " + t("Nie udało się"), RED)
+                            messagebox.showerror(APP, t("{name} to system dla {radio}, a karta jest dla {card}.",
+                                                        name=sy.name, radio=models.MODELS[sm]["label"],
+                                                        card=models.MODELS[self.radio_model]["label"]))
+                            continue
                     ver = getattr(sy, "version", None)
                     self.entries.append({"kind": "sd", "name": sy.name[:28], "sys": sy, "version": ver,
                                          "base": sy.name[:28] if ver else None})
@@ -1425,7 +1468,7 @@ class OnlineDialog:
                   font=_font(12, "bold")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
         self.vars, self.boxes = {}, {}
         own = catalog.own_sources()
-        for i, src in enumerate(catalog.SOURCES + own):
+        for i, src in enumerate(catalog.sources(app.radio_model) + own):
             r = i + 1
             ttk.Label(f, text=src["name"], font=_font(11, "bold")).grid(row=2 * r - 1, column=0, sticky="w")
             about = t("Twoje repozytorium: {repo}", repo=src["about"]) if src.get("own") else t(src["about"])
@@ -1500,8 +1543,9 @@ class OnlineDialog:
 
     def _load(self, src):
         try:
-            rels = self.cat.releases(src)
-            err = None if rels else t("brak obrazów X6100 w wydaniach")
+            rels = self.cat.releases(src, model=self.app.radio_model)
+            err = None if rels else t("brak obrazów {radio} w wydaniach",
+                                      radio=models.MODELS[self.app.radio_model]["label"])
             since = self.cat.kept_since(src)
             if since and rels:
                 rels[0] = dict(rels[0], kept=time.strftime("%H:%M", time.localtime(since)))

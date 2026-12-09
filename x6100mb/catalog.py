@@ -1,6 +1,7 @@
 """Systems the app can fetch by itself: their releases on GitHub, newest first.
 
-Each source is a public GitHub repository whose releases carry an X6100 SD card image. The
+Each source is a public GitHub repository whose releases carry an X6100 SD card image ("feeds"),
+an X6200 one ("feeds_x6200"), or both; a card is made for one radio and takes that radio's. The
 list of versions comes from GitHub's API (no account needed; GitHub allows some 60 such
 requests an hour per address), the image from the release's download link, checked against
 the size and, where GitHub gives one, the SHA-256 it publishes. A source may publish in
@@ -20,6 +21,7 @@ API = "https://api.github.com/repos/{repo}/releases?per_page={n}"
 SOURCES = [
     {"id": "openx6x00", "name": "OpenX6X00",
      "feeds": [("Guru-RF/OpenX6X00", r"^OpenX6X00-x6100-v[\d.]+-sdcard\.img\.zip$")],
+     "feeds_x6200": [("Guru-RF/OpenX6X00", r"^OpenX6X00-x6200-v[\d.]+-sdcard\.img\.zip$")],
      "about": "Guru-RF: nowe GUI, aktualizacje przez sieć, Wavelog, FT8/JS8",
      "logo": "Guru-RF/OpenX6X00/HEAD/boot/logo.png", "crop": (0.0, 0.0, 1.0, 0.42)},
     {"id": "openx6100", "name": "OpenX6100",
@@ -29,6 +31,7 @@ SOURCES = [
     {"id": "cx8anm", "name": "CX8ANM",
      "feeds": [("condoruy/OpenX6X00-CX8ANM", r"^OpenX6X00-CX8ANM-x6100-v[\d.]+-sdcard\.img\.zip$"),
                ("condoruy/X6100-CX8ANM", r"^Xiegu_X6100-CX8ANM_v[\d.]+\.img\.zip$")],
+     "feeds_x6200": [("condoruy/OpenX6X00-CX8ANM", r"^OpenX6X00-CX8ANM-x6200-v[\d.]+-sdcard\.img\.zip$")],
      "about": "CX8ANM: wydania 1.1.x (na bazie OpenX6X00) i wcześniejsze 1.0.x",
      "logo": "condoruy/X6100-CX8ANM/HEAD/boot/logo.png", "crop": (0.0, 0.0, 1.0, 0.70)},
     {"id": "1ko125", "name": "1KO125",
@@ -41,6 +44,8 @@ SOURCES = [
      "no_logo": True},
     {"id": "r1cbu", "name": "R1CBU",
      "feeds": [("gdyuldin/x6100_gui", r"^sdcard.*\.img\.zip$")],
+     # R1CBU's GUI ported to the X6200 by gdyuldin (its "OpenX6100_port" pre-releases are OpenX6100's)
+     "feeds_x6200": [("gdyuldin/x6200_gui", r"^sdcard.*\.img\.zip$")],
      "about": "klasyczne oprogramowanie R1CBU (gdyuldin)",
      "logo": "gdyuldin/AetherX6100Buildroot/HEAD/br2_external/board/X6100/linux/logo.png"},
 ]
@@ -50,6 +55,18 @@ class CatalogError(Exception):
     pass
 
 
+def feeds(source, model=None):
+    """The source's (repository, file name pattern) for the radio: [] when it has no images for it"""
+    if (model or "x6100") == "x6100" or source.get("own"):
+        return source.get("feeds", [])                  # a repository of the user's: its images of the radio
+    return source.get("feeds_" + model, [])
+
+
+def sources(model=None):
+    """The sources with images for the radio"""
+    return [s for s in SOURCES if feeds(s, model)]
+
+
 # A user's own GitHub repository (an advanced setting): any card image in its releases, the X6100's
 # before any other (an X6200 image is never taken; the app also tells an installer image apart)
 ANY_IMAGE = r"\.img(\.zip|\.xz)?$"
@@ -57,9 +74,9 @@ MAX_OWN = 10
 _REPO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 
 
-def _rank(name):
+def _rank(name, model=None):
     n = name.lower()
-    return (0 if "x6100" in n else 1, 0 if "sdcard" in n else 1)
+    return (0 if (model or "x6100") in n else 1, 0 if "sdcard" in n else 1)
 
 
 def parse_repo(text):
@@ -217,33 +234,36 @@ def _get(url, timeout=20, now=None):
 
 def kept_since(source):
     """When a source's list shown is the kept one (GitHub refused or did not answer): its time, or None"""
-    times = [last_from[API.format(repo=repo, n=15)] for repo, _a in source["feeds"]
+    times = [last_from[API.format(repo=repo, n=15)] for repo, _a in source["feeds"] + source.get("feeds_x6200", [])
              if API.format(repo=repo, n=15) in last_from]
     return min(times) if times else None
 
 
-def _pick_image(assets, pat=None):
-    """The release's X6100 card image: by the project's own file name (pat) when it has one, else,
-    whatever it is called (a project renamed its file, or a repository of the user's), an .img,
-    .img.zip or .img.xz, the X6100's before any other, never an X6200's. (asset, guessed) or (None, _)"""
+def _pick_image(assets, pat=None, model=None):
+    """The release's card image for the radio (the X6100 unless model says another): by the project's
+    own file name (pat) when it has one, else, whatever it is called (a project renamed its file, or a
+    repository of the user's), an .img, .img.zip or .img.xz, the radio's before any other, never another
+    radio's. (asset, guessed) or (None, _)"""
+    model = model or "x6100"
+    other = "x6200" if model == "x6100" else "x6100"
     if pat is not None:
         for a in assets:
             if pat.search(a.get("name", "")):
                 return a, False
     anyimg = re.compile(ANY_IMAGE, re.I)
-    for a in sorted((a for a in assets if "x6200" not in a.get("name", "").lower()),
-                    key=lambda a: _rank(a.get("name", ""))):
+    for a in sorted((a for a in assets if other not in a.get("name", "").lower()),
+                    key=lambda a: _rank(a.get("name", ""), model)):
         if anyimg.search(a.get("name", "")):
             return a, pat is not None
     return None, False
 
 
-def releases(source, n=15, fetch=_get):
+def releases(source, n=15, fetch=_get, model=None):
     """[{"tag", "date", "prerelease", "asset", "size", "url", "sha256", "repo", "guessed"}] newest
     first, from every repository the source publishes in. "guessed": the file's name was not the
     project's usual one (it renamed it): the image was found anyway, and the pattern wants updating."""
     out = []
-    for repo, asset in source["feeds"]:
+    for repo, asset in feeds(source, model):
         data = fetch(API.format(repo=repo, n=n))
         if not isinstance(data, list):
             raise CatalogError(t("nieoczekiwana odpowiedź GitHuba"))
@@ -251,7 +271,7 @@ def releases(source, n=15, fetch=_get):
         for r in data:
             if r.get("draft"):
                 continue
-            a, guessed = _pick_image(r.get("assets", []), pat)
+            a, guessed = _pick_image(r.get("assets", []), pat, model)
             if a is None:
                 continue
             digest = a.get("digest") or ""
@@ -369,7 +389,7 @@ def logo_candidates(source):
     if not source or source.get("no_logo"):
         return []
     out = [source["logo"]] if source.get("logo") else []
-    for repo, _ in source["feeds"]:
+    for repo, _ in source["feeds"] + source.get("feeds_x6200", []):
         owner = repo.split("/")[0]
         for p in LOGO_PATHS:
             out.append("%s/HEAD/%s" % (repo, p))

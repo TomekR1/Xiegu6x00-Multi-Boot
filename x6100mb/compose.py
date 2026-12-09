@@ -34,13 +34,13 @@ KEYS = [("F1", "PE16", "PG6"), ("F2", "PE17", "PG6"), ("F3", "PE11", "PG6"),
         ("F4", "PE16", "PG8"), ("F5", "PE17", "PG8")]
 MAX_ENTRIES = len(KEYS)
 
-XIEGU_DEFAULTS = {
-    "xiegu_dev": "1",
-    "xiegu_part": "1",
-    "xiegu_kernel": "zImage",
-    "xiegu_fdt": "sun8i-r16-x6100.dtb",
-    "xiegu_args": "console=ttyS0,115200 root=/dev/mmcblk2p2 rootwait panic=10 fbcon=rotate:3 video=VGA:480x800",
-}
+from . import models
+XIEGU_DEFAULTS = models.MODELS[models.DEFAULT]["xiegu"]     # the X6100's
+
+
+def xiegu_defaults(model=None):
+    """How the menu starts Xiegu's system on the radio's eMMC (bootmenu.env's xiegu_*)"""
+    return dict(models.MODELS[model or models.DEFAULT]["xiegu"])
 
 
 class ComposeError(Exception):
@@ -247,7 +247,7 @@ def _shown(text):
     return 'setenv stdout serial,vidconsole; echo -n "%s"; setenv stdout serial' % text
 
 
-def menu_script(entries, default, timeout_s, title="X6100 MULTIBOOT", gfx=False, ansi=False, wait=False):
+def menu_script(entries, default, timeout_s, title=None, gfx=False, ansi=False, wait=False, model=None):
     """entries: [{"kind": "sd", "name", "dir", "part", "sys", "mbr": file or None} | {"kind": "xiegu", "name"}]
 
     gfx: MENU/MENU.BMP and MENU/SELn.BMP are on BOOT (menu_gfx). ansi: the U-Boot reads ANSI
@@ -255,10 +255,12 @@ def menu_script(entries, default, timeout_s, title="X6100 MULTIBOOT", gfx=False,
     bootmenu.env) goes through a table to hex, the seconds left through one back to decimal (any
     U-Boot, no setexpr fmt). wait (bm_wait=1): no default, the menu waits for a key.
     """
+    model = model or models.DEFAULT
+    title = title or models.MODELS[model]["title"]
     L = []
     a = L.append
     e_ = ESC if ansi else ""
-    a('echo "------------ X6100 multiboot menu ------------"')
+    a('echo "------------ %s multiboot menu ------------"' % models.MODELS[model]["label"])
     a("# Made by x6100-multiboot. Settings: bootmenu.env on this partition (edit on a PC).")
     a("setenv bm_default %d" % (default + 1))
     a("setenv bm_secs %d" % _secs(timeout_s))
@@ -267,7 +269,7 @@ def menu_script(entries, default, timeout_s, title="X6100 MULTIBOOT", gfx=False,
     for n in range(MAX_SECS + 1):           # decimal -> hex, hex -> decimal
         a("setenv bm_hex_%d 'setenv bm_secs %x'" % (n, n))
         a("setenv bm_dec_%x 'setenv bm_left %d'" % (n, n))
-    for k, v in XIEGU_DEFAULTS.items():
+    for k, v in xiegu_defaults(model).items():
         a('setenv %s "%s"' % (k, v))
     a("if fatload mmc 0:1 ${scriptaddr} bootmenu.env; then env import -t ${scriptaddr} ${filesize}; fi")
     a("run bm_hex_${bm_secs}")
@@ -436,8 +438,8 @@ def _secs(timeout_s):
     return max(0, min(MAX_SECS, int(timeout_s)))
 
 
-def env_file(default, timeout_s, xiegu=None, wait=False):
-    x = dict(XIEGU_DEFAULTS)
+def env_file(default, timeout_s, xiegu=None, wait=False, model=None):
+    x = xiegu_defaults(model)
     x.update(xiegu or {})
     lines = ["bm_default=%d" % (default + 1), "bm_secs=%d" % _secs(timeout_s), "bm_wait=%d" % (1 if wait else 0)]
     lines += ["%s=%s" % (k, v) for k, v in x.items()]
@@ -445,7 +447,8 @@ def env_file(default, timeout_s, xiegu=None, wait=False):
 
 
 def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboot_from=None,
-            xiegu=None, boot_extra_mb=32, data_mode="shared", graphics=True, wait=False, data_files=None):
+            xiegu=None, boot_extra_mb=32, data_mode="shared", graphics=True, wait=False, data_files=None,
+            model=None):
     """A Plan for the card. entries as for menu_script, without "dir"/"part" (filled in here);
     an entry may name a "logo" picture for the graphic menu.
 
@@ -453,7 +456,8 @@ def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboo
     data_mb of DATA (per system when separate). uboot_from: the U-Boot to use (image.UBoot or
     a SourceSystem); by default the bundled menu U-Boot (it lights the screen), else the first
     image's. data_mode: "shared" (one DATA for every system) or "separate" (each system its
-    own: U-Boot points the partition table's third entry at it before starting it).
+    own: U-Boot points the partition table's third entry at it before starting it). model: the
+    radio ("x6100", "x6200"); by default the one the images are for.
     """
     if data_mode not in ("shared", "separate"):
         raise ComposeError("data_mode: shared or separate")
@@ -468,13 +472,23 @@ def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboo
         # IU1WXY 0.2.2+ keeps its A/B state in ab.env at the top of BOOT: two would share it
         raise ComposeError(t("Na karcie może być tylko jedna wersja IU1WXY 0.2.2 lub nowsza (z partycjami A/B): "
                              "obie trzymają stan w tym samym pliku ab.env."))
+    try:
+        model = models.of_systems([e["sys"] for e in sd if getattr(e["sys"], "donor", None) is None], model)
+    except ValueError as err:
+        raise ComposeError(str(err))
+    if model != "x6100" and any(extra_of(e) for e in entries):
+        # Doom and the NES emulator are built for the X6100 (its sound and base board)
+        raise ComposeError(t("Doom i emulator NES są na razie tylko dla X6100."))
     if uboot_from is None:
         from .image import UBoot, bundled_uboot_path
-        p = bundled_uboot_path()
+        p = bundled_uboot_path(model)
         uboot_from = UBoot(p) if p else None
     ub = uboot_from or next((e["sys"] for e in sd if e["sys"].has_uboot), None)
     if ub is None or not ub.has_uboot:
         raise ComposeError("none of the images carries an Allwinner U-Boot")
+    if getattr(ub, "model", None) not in (None, model):
+        raise ComposeError("the U-Boot is for the %s, the card for the %s" %
+                           (models.MODELS[ub.model]["label"], models.MODELS[model]["label"]))
     # A U-Boot that lights the X6100's screen (uboot/): colours, and the picture when Pillow is here
     screen = b"st7701s-cs" in ub.uboot
     gfx = False
@@ -658,17 +672,18 @@ def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboo
             )
 
     # BOOT
-    script = menu_script(entries, default, timeout_s, gfx=gfx, ansi=screen, wait=wait)
+    script = menu_script(entries, default, timeout_s, gfx=gfx, ansi=screen, wait=wait, model=model)
+    title = models.MODELS[model]["title"]
     fat = Fat32Builder(boot_size, boot_lba, label="BOOT")
     if gfx:
         from . import menu_gfx
         tiles = [tile(e) for e in entries]
-        fat.add_file("MENU/MENU.BMP", menu_gfx.to_framebuffer_bmp(menu_gfx.render_menu(tiles, None if wait else default)))
+        fat.add_file("MENU/MENU.BMP", menu_gfx.to_framebuffer_bmp(menu_gfx.render_menu(tiles, None if wait else default, title=title)))
         for k, strip in enumerate(menu_gfx.rail_frames(tiles, None if wait else default)):
             fat.add_file("MENU/A%02d.BMP" % k, menu_gfx.to_framebuffer_bmp(strip))
         for i in range(len(entries)):
             fat.add_file("MENU/SEL%d.BMP" % (i + 1),
-                         menu_gfx.to_framebuffer_bmp(menu_gfx.render_menu(tiles, None if wait else default, selected=i)))
+                         menu_gfx.to_framebuffer_bmp(menu_gfx.render_menu(tiles, None if wait else default, selected=i, title=title)))
     # What is on the card and where each system's DATA lies: for the app, to save and put back
     # one system's DATA (cardata.py)
     import json
@@ -684,8 +699,8 @@ def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboo
     fat.add_file("MENU/CARD.JSON", json.dumps({"data_mode": data_mode, "systems": systems}, indent=1).encode())
     fat.add_file("boot.scr", make_script_image(script))
     fat.add_file("boot.cmd", script.encode())
-    fat.add_file("bootmenu.env", env_file(default, timeout_s, xiegu, wait))
-    readme = ["x6100-multiboot card", ""]
+    fat.add_file("bootmenu.env", env_file(default, timeout_s, xiegu, wait, model))
+    readme = ["x6100-multiboot card (%s)" % models.MODELS[model]["label"], ""]
     for i, e in enumerate(entries):
         where = (f"{e['dir']}, root /dev/mmcblk0p{e['part']}" if e["kind"] == "sd" else "eMMC")
         readme.append(f"F{i + 1}  {e['name']}  ({where})")
@@ -771,7 +786,7 @@ def compose(entries, default=0, timeout_s=5, data_mb=1024, card_bytes=None, uboo
     plan.info = {
         "entries": [{"key": KEYS[i][0], "name": e["name"], "kind": e["kind"],
                      "partition": e.get("part")} for i, e in enumerate(entries)],
-        "default": default, "timeout": timeout_s, "wait": wait, "uboot": ub.uboot_version,
+        "model": model, "default": default, "timeout": timeout_s, "wait": wait, "uboot": ub.uboot_version,
         "boot_mb": boot_size // MIB, "data_mb": data_sectors * SECTOR // MIB, "size": size,
         "data_mode": data_mode, "data_partitions": n_data, "screen": screen, "graphics": gfx,
         "data_files": sum(len(v) for v in data_files.values()) if isinstance(data_files, dict) else len(data_files or ()),

@@ -272,6 +272,20 @@ them) with **NES games…**, or later in the `NES` folder of the card's BOOT par
 keys and knobs, USB and Bluetooth keyboards, mice (the Zapper) and HID pads for two players; pads
 are paired and their buttons set in the emulator's own menu (GEN). Settings: `nes.txt`.
 
+**Xiegu X6200 (preview, not yet tested on a radio).** Choose **Radio: X6200** (or just add an X6200 image
+first: the app switches by itself). A card holds the systems of one radio; X6100 and X6200 images are told
+apart by their device tree. From the internet: OpenX6X00, CX8ANM and R1CBU's X6200 port
+([gdyuldin/x6200_gui](https://github.com/gdyuldin/x6200_gui)). The X6200 has the same panel, PMIC, key
+matrix and base-board power-off as the X6100, so the menu U-Boot is the same one built with the X6200's
+device tree (`MODEL=x6200 uboot/build.sh`). **Xiegu from eMMC** on the X6200 starts Xiegu's system as its
+own installer sets it up (`zImage`, `sun8i-r16-x6200.dtb` from `mmc 1:1`,
+`root=/dev/mmcblk1p2 … cma=256M`, from Xiegu's 1.0.8 update); the values are in `bootmenu.env`.
+Doom and the NES emulator are X6100 builds and are not offered for the X6200 yet.
+
+**Menu names.** An image whose file says which project it is gets the project's name (its version is
+shown in the app, not in the menu); one called just `sdcard.img` is named from what the system says
+about itself (its GUI's name and version, `/etc/openx6x00-image`, `/etc/issue`).
+
 ## Licencja
 
 Aplikacja: **GPL-3.0** ([LICENSE](LICENSE)), © SQ6RT. Poprawka U-Boot w `uboot/` (inicjalizacja
@@ -327,6 +341,10 @@ Obraz menu (8-bit BMP, obrócony do układu ekranu) rysuje `bmp display`, odlicz
 i teksty idą przez `vidconsole` z kodami ANSI.
 
 ### U-Boot z obsługą ekranu (`uboot/`)
+
+X6200 ma ten sam ekran, ten sam PMIC, tę samą matrycę klawiszy i to samo wyłączanie przez płytę bazową
+(0x72 na PH2/PH3, rejestr 12, bit 0x10000), więc `MODEL=x6200 uboot/build.sh` buduje ten sam U-Boot
+z drzewem urządzeń X6200 (`sun8i-r16-x6200.dts` z AetherX6200Buildroot): `uboot/out/u-boot-x6200-menu.bin`.
 
 Ekran X6100 (kontroler Sitronix ST7701S, panel JLT4013A 480×800) trzeba zainicjować sekwencją
 poleceń przez SPI, czego U-Boot z obrazów systemów nie robi. `uboot/build.sh` buduje U-Boot

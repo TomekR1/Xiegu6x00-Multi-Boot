@@ -377,7 +377,13 @@ EN = {
     "Dodaj": "Add",
     "Obrazy pobierane są z wydań projektów na GitHubie i zostają w pamięci podręcznej aplikacji.":
         "The images come from the projects' releases on GitHub and stay in the app's cache.",
-    "brak obrazów X6100 w wydaniach": "no X6100 images in the releases",
+    "brak obrazów {radio} w wydaniach": "no {radio} images in the releases",
+    "Radio:": "Radio:",
+    "Doom i emulator NES są na razie tylko dla X6100.": "Doom and the NES emulator are for the X6100 only, for now.",
+    "Na liście są systemy dla {old}. Karta jest dla jednego radia: usuń je, zanim wybierzesz {new}.":
+        "The list holds systems for the {old}. A card is for one radio: remove them before choosing the {new}.",
+    "{name} to system dla {radio}, a karta jest dla {card}.":
+        "{name} is a system for the {radio}, and the card is for the {card}.",
     "błąd: ": "error: ",
     "Pobieranie {name} {tag}": "Downloading {name} {tag}",
     # the catalog
@@ -444,8 +450,8 @@ EN = {
         "That does not look like a GitHub repository. Type owner/repo, e.g. Guru-RF/OpenX6X00, or its github.com address.",
     "Usunąć {repo} z listy? Dodane już systemy i karty zostają bez zmian.":
         "Remove {repo} from the list? Systems already added and cards already written stay as they are.",
-    "Ta kopia aplikacji nie ma w sobie U-Boota menu (x6100mb/data/u-boot-x6100-menu.bin), więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.":
-        "This copy of the app has no menu U-Boot in it (x6100mb/data/u-boot-x6100-menu.bin), so the menu on the "
+    "Ta kopia aplikacji nie ma w sobie U-Boota menu dla tego radia (x6100mb/data/u-boot-{model}-menu.bin), więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.":
+        "This copy of the app has no menu U-Boot for this radio in it (x6100mb/data/u-boot-{model}-menu.bin), so the menu on the "
         "radio would have no picture and no F1–F5 keys. Download the app from the Releases tab on GitHub (the .zip "
         "for your computer) and run it from there.",
     "Na karcie może być tylko jedna wersja IU1WXY 0.2.2 lub nowsza (z partycjami A/B): obie trzymają stan w tym samym pliku ab.env.":
