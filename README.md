@@ -275,7 +275,12 @@ are paired and their buttons set in the emulator's own menu (GEN). Settings: `ne
 **Xiegu X6200 (preview, not yet tested on a radio).** Choose **Radio: X6200** (or just add an X6200 image
 first: the app switches by itself). A card holds the systems of one radio; X6100 and X6200 images are told
 apart by their device tree. From the internet: OpenX6X00, CX8ANM and R1CBU's X6200 port
-([gdyuldin/x6200_gui](https://github.com/gdyuldin/x6200_gui)). The X6200 has the same panel, PMIC, key
+([gdyuldin/x6200_gui](https://github.com/gdyuldin/x6200_gui)). Systems that are not on GitHub are listed at
+the bottom of that window with a **Download page…** button: download the file in the browser, then
+**Add the downloaded file…** (the same as **+ Card image…**). [X6200mod](https://poweruser86.itch.io/custom-firmware-for-xiegu-x6200)
+is one; its **INSTALL TO EMMC** does nothing when started from a multi-boot card (it finds its kernel
+missing from the card's first partition and stops before writing anything): install it to the eMMC
+from a card of its own. Once it is on the eMMC, **Xiegu from eMMC** starts it. The X6200 has the same panel, PMIC, key
 matrix and base-board power-off as the X6100, so the menu U-Boot is the same one built with the X6200's
 device tree (`MODEL=x6200 uboot/build.sh`). **Xiegu from eMMC** on the X6200 starts Xiegu's system as its
 own installer sets it up (`zImage`, `sun8i-r16-x6200.dtb` from `mmc 1:1`,

@@ -379,6 +379,11 @@ EN = {
         "The images come from the projects' releases on GitHub and stay in the app's cache.",
     "brak obrazów {radio} w wydaniach": "no {radio} images in the releases",
     "Radio:": "Radio:",
+    "Spoza GitHuba: pobierz ze strony autora, potem dodaj plik": "Not on GitHub: download it from its author's page, then add the file",
+    "Strona pobierania…": "Download page…",
+    "Dodaj pobrany plik…": "Add the downloaded file…",
+    "poweruser86: nowy system (Linux 6.18, U-Boot 2026.07), na itch.io (zapłać ile chcesz)":
+        "poweruser86: a new system (Linux 6.18, U-Boot 2026.07), on itch.io (pay what you want)",
     "Skrypt startowy eMMC": "eMMC boot script",
     "Doom i emulator NES są na razie tylko dla X6100.": "Doom and the NES emulator are for the X6100 only, for now.",
     "Na liście są systemy dla {old}. Karta jest dla jednego radia: usuń je, zanim wybierzesz {new}.":

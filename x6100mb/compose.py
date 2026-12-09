@@ -381,7 +381,7 @@ def menu_script(entries, default, timeout_s, title=None, gfx=False, ansi=False, 
             cmd = ('setenv stdout serial; '
                    'if test -n "${xiegu_script}"; then '
                    'if fatload mmc ${xiegu_dev}:${xiegu_part} ${scriptaddr} ${xiegu_script}; then '
-                   'setenv fdtfile ${xiegu_fdt}; source ${scriptaddr}; fi; fi; '
+                   'setenv fdtfile ${xiegu_fdt}; setenv devnum ${xiegu_dev}; source ${scriptaddr}; fi; fi; '
                    'setenv bootargs ${xiegu_args}; '
                    'if fatload mmc ${xiegu_dev}:${xiegu_part} 0x46000000 ${xiegu_kernel}; then '
                    'if fatload mmc ${xiegu_dev}:${xiegu_part} 0x49000000 ${xiegu_fdt}; then '

@@ -51,6 +51,22 @@ SOURCES = [
 ]
 
 
+# Systems the app cannot fetch (not on GitHub): their download page, opened in the browser; the file
+# is then added with "+ Card image…". Listed in the "From the internet" window and by "catalog";
+# a file named after one (x6200mod-beta-1.0-sdcard.img.zip) gets its name in the menu.
+MANUAL = [
+    {"id": "x6200mod", "name": "X6200mod", "radios": ["x6200"],
+     "page": "https://poweruser86.itch.io/custom-firmware-for-xiegu-x6200",
+     "about": "poweruser86: nowy system (Linux 6.18, U-Boot 2026.07), na itch.io (zapłać ile chcesz)",
+     "feeds": [], "no_logo": True},
+]
+
+
+def manual(model=None):
+    """The systems for the radio to be downloaded by hand"""
+    return [s for s in MANUAL if (model or "x6100") in s["radios"]]
+
+
 class CatalogError(Exception):
     pass
 
@@ -356,6 +372,9 @@ def source_for(name):
     for sid in ("1ko125", "iu1wxy", "cx8anm", "openx6100", "openx6x00", "r1cbu"):
         if sid in n:
             return next(x for x in SOURCES if x["id"] == sid)
+    for src in MANUAL:
+        if src["id"] in n:
+            return src
     if "x6100gui" in n or "aether" in n:
         return next(x for x in SOURCES if x["id"] == "r1cbu")
     return None

@@ -107,6 +107,9 @@ def cli(argv):
                           + (f"  (file name guessed: {r['asset']})" if r.get("guessed") else ""))
             except catalog.CatalogError as e:
                 print(f"    error: {e}")
+        for src in catalog.manual(a.radio):
+            print(f"{src['id']:10s} {src['name']} (not on GitHub: download it from {src['page']}, "
+                  f"then give the file to build)")
         return 0
     if a.cmd == "list":
         from .devices import list_cards

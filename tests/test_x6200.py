@@ -125,6 +125,34 @@ class ModelTest(unittest.TestCase):
         self.assertIn("x6200", os.path.basename(open_source(z, os.path.join(self.tmp, "c2"), model="x6200")))
 
 
+class X6200modTest(unittest.TestCase):
+    """X6200mod's script serves the card and the eMMC: root=${rootpart}, set from ${devnum}"""
+    SCRIPT = """echo "------------ Xiegu X6200 (mainline) ------------"
+if test -z "${devnum}"; then setenv devnum 0; fi
+if test "${devnum}" = "1"; then setenv rootpart /dev/mmcblk2p2; else setenv rootpart /dev/mmcblk0p2; fi
+setenv bootargs console=ttyS0,115200 root=${rootpart} rootwait panic=10 vt.global_cursor_default=0
+fatload mmc ${devnum}:1 0x46000000 zImage
+fatload mmc ${devnum}:1 0x49000000 x6200.dtb
+bootz 0x46000000 - 0x49000000
+"""
+
+    def test_on_a_card(self):
+        tmp = tempfile.mkdtemp()
+        a = os.path.join(tmp, "x6200mod-beta-1.0-sdcard.img")
+        fake_card(a, script=self.SCRIPT, extra={"X6200.DTB": b"xiegu,x6200"})
+        s = SourceSystem(a, a)
+        self.assertEqual((s.name, s.version, s.model, s.root_number), ("X6200mod", "1.0", "x6200", 2))
+        self.assertIn("root=/dev/mmcblk0p6 rootwait", s.bootargs_for(6))
+        plan = compose([{"kind": "sd", "name": s.name, "sys": s}, {"kind": "xiegu", "name": "Xiegu"}],
+                       data_mb=64, uboot_from=s)
+        # installed on the eMMC, its script needs ${devnum} to find itself there
+        self.assertIn("setenv devnum ${xiegu_dev}; source ${scriptaddr}", plan.script)
+
+    def test_listed_to_download(self):
+        self.assertEqual([m["id"] for m in catalog.manual("x6200")], ["x6200mod"])
+        self.assertEqual(catalog.manual("x6100"), [])
+
+
 class CatalogTest(unittest.TestCase):
     ANSWER = [{"tag_name": "v0.3.14", "published_at": "2026-12-04T00:00:00Z", "assets": [
         {"name": "OpenX6X00-x6100-v0.3.14-sdcard.img.zip", "size": 1, "browser_download_url": "x6100"},

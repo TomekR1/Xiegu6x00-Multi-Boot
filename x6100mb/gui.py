@@ -1483,6 +1483,20 @@ class OnlineDialog:
                     row=2 * r - 1, column=3, sticky="w", padx=(8, 0))
             self.vars[src["id"]], self.boxes[src["id"]] = v, (box, btn)
             threading.Thread(target=self._load, args=(src,), daemon=True).start()
+        # Systems the app cannot fetch: their page in the browser, the file then added from the disk
+        hand = catalog.manual(app.radio_model)
+        if hand:
+            mf = ttk.Frame(f)
+            mf.grid(row=80, column=0, columnspan=4, sticky="we", pady=(10, 0))
+            ttk.Label(mf, text=t("Spoza GitHuba: pobierz ze strony autora, potem dodaj plik"),
+                      font=_font(11, "bold")).grid(row=0, column=0, columnspan=3, sticky="w")
+            for k, src in enumerate(hand):
+                ttk.Label(mf, text=src["name"], font=_font(11, "bold")).grid(row=2 * k + 1, column=0, sticky="w")
+                ttk.Button(mf, text=t("Strona pobierania…"),
+                           command=lambda u=src["page"]: webbrowser.open(u)).grid(row=2 * k + 1, column=1, padx=8)
+                ttk.Button(mf, text=t("Dodaj pobrany plik…"), command=self._add_file).grid(row=2 * k + 1, column=2)
+                ttk.Label(mf, text=t(src["about"]), foreground=HINT).grid(row=2 * k + 2, column=0, columnspan=3,
+                                                                          sticky="w", pady=(0, 6))
         # Advanced: a GitHub repository of the user's choice, its releases listed like the projects above
         adv = ttk.Frame(f)
         adv.grid(row=90, column=0, columnspan=4, sticky="we", pady=(10, 0))
@@ -1535,6 +1549,11 @@ class OnlineDialog:
                                       repo=src["repo"]), parent=self.win):
             self.cat.remove_own_repo(src["repo"])
             self._reopen()
+
+    def _add_file(self):
+        """A system downloaded by hand: the window closes, the file is chosen as with + Card image…"""
+        self.win.destroy()
+        self.app.add_image()
 
     def _save_token(self):
         i18n.set_setting("github_token", self.token.get().strip())

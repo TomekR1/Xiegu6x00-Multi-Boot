@@ -431,9 +431,16 @@ class SourceSystem:
         m = re.search(r"\broot=(\S+)", args)
         if not m:
             raise ImageError("bootargs have no root=")
-        mm = re.match(r"/dev/mmcblk0p(\d+)$", m.group(1))
+        root = m.group(1)
+        v = re.match(r"\$\{?(\w+)\}?$", root)
+        if v:
+            # a script for the card and the eMMC both (X6200mod: rootpart from ${devnum}): the card's value
+            on_card = re.findall(r"setenv\s+%s\s+(/dev/mmcblk0p\d+)" % v.group(1), text)
+            if on_card:
+                root = on_card[0]
+        mm = re.match(r"/dev/mmcblk0p(\d+)$", root)
         if not mm:
-            raise ImageError(f"root={m.group(1)}: only /dev/mmcblk0pN is supported")
+            raise ImageError(f"root={root}: only /dev/mmcblk0pN is supported")
         self.root_number = int(mm.group(1))
         self.bootargs = args
 
