@@ -95,7 +95,7 @@ def notes(v):
     pl_news = f"\n### Co nowego\n{pl_new}\n" if pl_new else ""
     en_news = f"\n### What's new\n{en_new}\n" if en_new else ""
     middle = f"\n---\n\n{notice()}\n\n---\n" if notice() else "\n---\n"
-    return f"""Kilka systemów na jednej karcie SD do **Xiegu X6100**. Przy włączaniu radia wybierasz system klawiszem **F1–F5**.
+    return f"""Kilka systemów na jednej karcie SD do **Xiegu X6100** i **X6200**. Przy włączaniu radia wybierasz system klawiszem **F1–F5**.
 
 ### Pobierz
 Na dole strony, w części **Assets**, pobierz plik dla swojego komputera:
@@ -106,12 +106,12 @@ Na dole strony, w części **Assets**, pobierz plik dla swojego komputera:
 W każdej paczce jest **instrukcja krok po kroku**: `INSTRUKCJA.html` (otwórz w przeglądarce).
 
 ### Co potrafi
-- Pobiera systemy radia (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU) prosto od ich autorów, także z Twojego własnego repozytorium GitHub.
+- Pobiera systemy radia (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU) prosto od ich autorów, także z Twojego własnego repozytorium GitHub. Systemy spoza GitHuba (np. X6200mod) dodasz z pobranego pliku.
 - W menu może być też oryginalny system Xiegu z pamięci radia.
 - Przenosi ustawienia, logi i parowania ze starej karty na nową.
-- Dodatki: **Doom** i **emulator NES** (Twoje gry, pady USB i Bluetooth, gry wgrywane przez WiFi).
+- Dodatki (X6100): **Doom** i **emulator NES** (Twoje gry, pady USB i Bluetooth, gry wgrywane przez WiFi).
 {pl_news}{middle}
-Several systems on one SD card for the **Xiegu X6100**. At power-on you choose one with the **F1–F5** keys.
+Several systems on one SD card for the **Xiegu X6100** and **X6200**. At power-on you choose one with the **F1–F5** keys.
 
 ### Download
 At the bottom of this page, under **Assets**, get the file for your computer:
@@ -122,10 +122,10 @@ At the bottom of this page, under **Assets**, get the file for your computer:
 Every package has a **step-by-step guide**: `INSTRUCTIONS.html` (open it in a browser).
 
 ### What it does
-- Fetches the radio's systems (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU) straight from their authors, or from your own GitHub repository.
+- Fetches the radio's systems (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU) straight from their authors, or from your own GitHub repository. Systems not on GitHub (such as X6200mod) are added from the downloaded file.
 - The menu can also start the original Xiegu system from the radio's memory.
 - Carries your settings, logs and pairings over from the old card to the new one.
-- Extras: **Doom** and a **NES emulator** (your own games, USB and Bluetooth pads, games uploaded over WiFi).
+- Extras (X6100): **Doom** and a **NES emulator** (your own games, USB and Bluetooth pads, games uploaded over WiFi).
 {en_news}
 ---
 
