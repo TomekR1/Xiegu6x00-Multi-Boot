@@ -448,8 +448,8 @@ EN = {
     "Usuń z listy": "Remove from the list",
     "Zaawansowane: własne repozytorium GitHub": "Advanced: your own GitHub repository",
     "Dodaj repozytorium": "Add the repository",
-    "np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart X6100 (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, którym ufasz.":
-        "e.g. owner/repo, or its github.com address. The app lists the X6100 card images (.img, .img.zip, "
+    "np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart dla wybranego radia (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, którym ufasz.":
+        "e.g. owner/repo, or its github.com address. The app lists the card images for the chosen radio (.img, .img.zip, "
         ".img.xz) in that repository's releases. Add only repositories you trust.",
     "Najwyżej {n} własnych repozytoriów: usuń któreś z listy.": "At most {n} repositories of your own: remove one from the list.",
     "To nie wygląda na repozytorium GitHub. Wpisz właściciel/repozytorium, np. Guru-RF/OpenX6X00, albo jego adres z github.com.":

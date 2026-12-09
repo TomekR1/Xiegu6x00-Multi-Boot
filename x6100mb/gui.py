@@ -1265,7 +1265,7 @@ class App:
             messagebox.showerror(APP, str(e))
             return
         path = filedialog.asksaveasfilename(title=t("Zapisz obraz karty"), defaultextension=".img",
-                                            initialfile="X6100-multiboot.img",
+                                            initialfile="%s-multiboot.img" % models.MODELS[self.radio_model]["label"],
                                             **({} if devices.MAC else {"filetypes": [(t("Obraz karty"), "*.img")]}))
         if not path:
             return
@@ -1537,8 +1537,8 @@ class OnlineDialog:
         ent.bind("<Return>", lambda e: self.add_repo())
         ttk.Button(adv, text=t("Dodaj repozytorium"), command=self.add_repo).grid(row=1, column=1, sticky="w",
                                                                              padx=8, pady=(4, 0))
-        ttk.Label(adv, text=t("np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart X6100 "
-                              "(.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, "
+        ttk.Label(adv, text=t("np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart dla "
+                              "wybranego radia (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, "
                               "którym ufasz."), foreground=HINT, wraplength=560, justify="left").grid(
             row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Label(f, text=t("Obrazy pobierane są z wydań projektów na GitHubie. Lista wersji jest odświeżana "

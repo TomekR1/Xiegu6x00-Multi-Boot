@@ -36,7 +36,7 @@ code{font:14px ui-monospace,Consolas,monospace;background:var(--key);padding:0 4
 <main>
 <p class="lang"><a href="INSTRUKCJA.html">Polski</a> · <b>English</b></p>
 <h1>Xiegu Multi Patcher – step-by-step guide</h1>
-<p class="sub">Several systems, Doom and a NES emulator on one SD card for the Xiegu X6100.</p>
+<p class="sub">Several systems on one SD card for the Xiegu X6100 or X6200; on the X6100, Doom and a NES emulator too.</p>
 
 <nav><b>Contents</b>
 <ol>
@@ -56,7 +56,7 @@ code{font:14px ui-monospace,Consolas,monospace;background:var(--key);padding:0 4
 <ul>
 <li>A microSD card, ideally <b>16 GB or bigger</b>, and a card reader in your computer.</li>
 <li>A computer with Windows 10/11, macOS or Linux, connected to the internet.</li>
-<li>A Xiegu X6100 radio.</li>
+<li>A Xiegu X6100 or X6200 radio.</li>
 </ul>
 <div class="warn"><b>Warning:</b> writing <b>erases the whole card</b>. If there is anything important on it, copy it to your computer first.
 The app does not touch the original system in the radio's internal memory.</div>
@@ -92,10 +92,14 @@ The app does not touch the original system in the radio's internal memory.</div>
 <section id="card">
 <h2>3. Your first card: the radio's systems</h2>
 <ol>
+<li>At the top of the window, under its title, choose your radio: <b class="btn">Xiegu X6100</b> or <b class="btn">Xiegu X6200</b>.
+  The app lists the systems for that radio and remembers the choice. A card is for one radio.</li>
 <li>Click <b class="btn">+ From the internet…</b>.</li>
 <li>Choose <b>OpenX6X00</b> (the newest version is already selected) and click <b class="btn">Add</b>.
   The app downloads the system by itself; the progress shows at the bottom of the window.</li>
-<li>If you like, add other systems the same way (OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU). Up to <b>5 entries</b> in all.
+<li>If you like, add other systems the same way (on the X6100: OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU; on the X6200: CX8ANM, R1CBU). Up to <b>5 entries</b> in all.
+  <br>Systems that are not on GitHub (such as <b>X6200mod</b>) are listed at the bottom of that window: <b class="btn">Download page…</b> opens
+  the author's page; download the file there, then click <b class="btn">Add the downloaded file…</b>.
   <br><i>Advanced:</i> at the bottom of that window, under <b>your own GitHub repository</b>, type another repository
   (e.g. <code>owner/repo</code>) and click <b class="btn">Add the repository</b>. Its versions are listed like the other systems.</li>
 <li>To have the <b>original Xiegu system</b> from the radio's memory in the menu too, click <b class="btn">+ Xiegu from eMMC</b>.</li>
@@ -130,6 +134,7 @@ Doom and the emulator use its kernel, Bluetooth and WiFi.</div>
 
 <section id="doom">
 <h2>5. Doom</h2>
+<p><i>For the X6100 only, for now: on the X6200 its button is greyed out. The same goes for the NES emulator.</i></p>
 <h3>Adding it</h3>
 <ol>
 <li>First add a system (e.g. OpenX6X00), as in step 3.</li>
