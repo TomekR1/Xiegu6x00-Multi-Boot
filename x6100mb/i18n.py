@@ -108,8 +108,8 @@ def t(text, **kw):
 EN = {
     # main window
     "aplikacja: SQ6RT": "app by SQ6RT",
-    "Kilka systemów na jednej karcie SD dla Xiegu X6100: przy włączaniu radia menu na ekranie, wybór klawiszem F1–F5.":
-        "Several systems on one SD card for the Xiegu X6100: a menu on the radio's screen at power-on, "
+    "Kilka systemów na jednej karcie SD dla Xiegu X6100 i X6200: przy włączaniu radia menu na ekranie, wybór klawiszem F1–F5.":
+        "Several systems on one SD card for the Xiegu X6100 and X6200: a menu on the radio's screen at power-on, "
         "choose with the F1–F5 keys.",
     "Język:": "Language:",
     "Łączenie…": "Connecting…",
@@ -386,8 +386,8 @@ EN = {
         "poweruser86: a new system (Linux 6.18, U-Boot 2026.07), on itch.io (pay what you want)",
     "Skrypt startowy eMMC": "eMMC boot script",
     "Doom i emulator NES są na razie tylko dla X6100.": "Doom and the NES emulator are for the X6100 only, for now.",
-    "Na liście są systemy dla {old}. Karta jest dla jednego radia: usuń je, zanim wybierzesz {new}.":
-        "The list holds systems for the {old}. A card is for one radio: remove them before choosing the {new}.",
+    "Na liście są systemy dla {old}: {names}. Karta jest dla jednego radia. Usunąć je i robić kartę dla {new}?":
+        "The list holds systems for the {old}: {names}. A card is for one radio. Remove them and make a card for the {new}?",
     "{name} to system dla {radio}, a karta jest dla {card}.":
         "{name} is a system for the {radio}, and the card is for the {card}.",
     "błąd: ": "error: ",

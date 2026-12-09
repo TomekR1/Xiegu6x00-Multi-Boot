@@ -486,8 +486,21 @@ class App:
         tk.Label(name, text=APP, bg=PAGE_BG, fg=TEXT_FG, font=_font(16, "bold")).pack(side="left")
         if app_version():
             tk.Label(name, text=app_version(), bg=PAGE_BG, fg=HINT, font=_font(11)).pack(side="left", padx=(8, 0), pady=(4, 0))
-        tk.Label(titles, text=t("Kilka systemów na jednej karcie SD dla Xiegu X6100: przy włączaniu radia menu na "
-                                "ekranie, wybór klawiszem F1–F5."), bg=PAGE_BG, fg=HINT,
+        # The radio first: what can be fetched, the menu's U-Boot and Xiegu's eMMC settings follow it
+        self.radio_model = getattr(self, "_radio_kept", None) or i18n.setting("radio") or models.DEFAULT
+        if self.radio_model not in models.MODELS:
+            self.radio_model = models.DEFAULT
+        self.radio_var = tk.StringVar(value=self.radio_model)
+        pick = tk.Frame(titles, bg=PAGE_BG)
+        pick.pack(anchor="w", pady=(4, 2))
+        tk.Label(pick, text=t("Radio:"), bg=PAGE_BG, fg=TEXT_FG, font=_font(12, "bold")).pack(side="left")
+        for key, m in models.MODELS.items():
+            tk.Radiobutton(pick, text="Xiegu " + m["label"], value=key, variable=self.radio_var,
+                           command=lambda: self.set_radio(self.radio_var.get()), bg=PAGE_BG, fg=TEXT_FG,
+                           activebackground=PAGE_BG, selectcolor=PAGE_BG, font=_font(12, "bold"),
+                           highlightthickness=0).pack(side="left", padx=(10, 0))
+        tk.Label(titles, text=t("Kilka systemów na jednej karcie SD dla Xiegu X6100 i X6200: przy włączaniu radia "
+                                "menu na ekranie, wybór klawiszem F1–F5."), bg=PAGE_BG, fg=HINT,
                  font=_font(10), wraplength=520, justify="left").pack(anchor="w")
         tk.Frame(head, bg=LINE, height=1).pack(fill="x", side="bottom")
         self._subtitle = [w for w in titles.winfo_children() if isinstance(w, tk.Label)][-1]
@@ -564,15 +577,6 @@ class App:
         self.show_adv = tk.BooleanVar(value=False)
         ttk.Checkbutton(opts, text=t("Zaawansowane: start systemu Xiegu z eMMC"), variable=self.show_adv,
                         command=self._toggle_adv).grid(row=4, column=0, columnspan=4, sticky="w", **pad)
-        # The radio the card is for: the first image added says it; a card holds one radio's systems
-        self.radio_model = getattr(self, "_radio_kept", None) or models.DEFAULT
-        ttk.Label(opts, text=t("Radio:")).grid(row=6, column=0, sticky="w", **pad)
-        self.radio_var = tk.StringVar(value=models.MODELS[self.radio_model]["label"])
-        self.radio_box = ttk.Combobox(opts, textvariable=self.radio_var, state="readonly", width=8,
-                                      values=[m["label"] for m in models.MODELS.values()])
-        self.radio_box.grid(row=6, column=1, sticky="w")
-        self.radio_box.bind("<<ComboboxSelected>>", lambda e: self.set_radio(
-            next(k for k, m in models.MODELS.items() if m["label"] == self.radio_var.get())))
         self.adv = ttk.Frame(opts)
         self.xiegu_vars = {}
         labels = {"xiegu_dev": "Urządzenie mmc", "xiegu_part": "Partycja", "xiegu_kernel": "Jądro",
@@ -642,26 +646,33 @@ class App:
         self.timeout_box.state(["disabled"] if self.wait.get() else ["!disabled"])
         self._render()
 
-    def set_radio(self, model, quiet=False):
-        """The card for another radio: refused while systems of the other one are on the list; the eMMC
-        entry's settings become the radio's own unless they were changed by hand"""
+    def set_radio(self, model, ask=True):
+        """The card for another radio. Systems of the other one on the list (and the extras, X6100-only):
+        removed when the user says so (ask), else the radio stays. The eMMC entry's settings become the
+        radio's own unless they were changed by hand. The choice is kept for the next start."""
         if model == self.radio_model:
             return True
-        if any(e["kind"] == "sd" and getattr(e.get("sys"), "model", None) not in (None, model)
-               and getattr(e.get("sys"), "donor", None) is None for e in self.entries):
-            if not quiet:
-                messagebox.showwarning(APP, t("Na liście są systemy dla {old}. Karta jest dla jednego radia: "
-                                              "usuń je, zanim wybierzesz {new}.",
-                                              old=models.MODELS[self.radio_model]["label"],
-                                              new=models.MODELS[model]["label"]))
-            self.radio_var.set(models.MODELS[self.radio_model]["label"])
-            return False
+        x6100_only = model != "x6100"           # Doom and the NES emulator: X6100 builds
+        other = [e for e in self.entries if e["kind"] != "xiegu"
+                 and ((e["kind"] in ("doom", "nes") or e.get("extra")) and x6100_only
+                      or e["kind"] == "sd" and not e.get("extra")
+                      and getattr(e.get("sys"), "model", None) not in (None, model))]
+        if other:
+            if not ask or not messagebox.askyesno(APP, t(
+                    "Na liście są systemy dla {old}: {names}. Karta jest dla jednego radia. Usunąć je i robić "
+                    "kartę dla {new}?", old=models.MODELS[self.radio_model]["label"],
+                    names=", ".join(e["name"] for e in other), new=models.MODELS[model]["label"])):
+                self.radio_var.set(self.radio_model)
+                return False
+            self.entries = [e for e in self.entries if not any(e is o for o in other)]
+            self.default = 0
         old = xiegu_defaults(self.radio_model)
         for k, v in xiegu_defaults(model).items():
             if self.xiegu_vars[k].get().strip() == old[k]:
                 self.xiegu_vars[k].set(v)
         self.radio_model = model
-        self.radio_var.set(models.MODELS[model]["label"])
+        self.radio_var.set(model)
+        i18n.set_setting("radio", model)
         self._redraw()
         return True
 
@@ -1432,8 +1443,7 @@ class App:
                     sy = m[1][1]
                     sm = getattr(sy, "model", None)
                     if sm and sm != self.radio_model:
-                        first = not any(e["kind"] == "sd" for e in self.entries)
-                        if not (first and self.set_radio(sm, quiet=True)):
+                        if not self.set_radio(sm):
                             self.panel.rest("✕  " + t("Nie udało się"), RED)
                             messagebox.showerror(APP, t("{name} to system dla {radio}, a karta jest dla {card}.",
                                                         name=sy.name, radio=models.MODELS[sm]["label"],
@@ -1459,7 +1469,7 @@ class OnlineDialog:
         from . import catalog
         self.app, self.cat = app, catalog
         self.win = tk.Toplevel(app.root)
-        self.win.title(t("Pobierz system z internetu"))
+        self.win.title(t("Pobierz system z internetu") + " · Xiegu " + models.MODELS[app.radio_model]["label"])
         self.win.transient(app.root)
         self.rels = {}
         f = ttk.Frame(self.win)
