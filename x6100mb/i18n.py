@@ -108,8 +108,8 @@ def t(text, **kw):
 EN = {
     # main window
     "aplikacja: SQ6RT": "app by SQ6RT",
-    "Kilka systemów na jednej karcie SD dla Xiegu X6100: przy włączaniu radia menu na ekranie, wybór klawiszem F1–F5.":
-        "Several systems on one SD card for the Xiegu X6100: a menu on the radio's screen at power-on, "
+    "Kilka systemów na jednej karcie SD dla Xiegu X6100 i X6200: przy włączaniu radia menu na ekranie, wybór klawiszem F1–F5.":
+        "Several systems on one SD card for the Xiegu X6100 and X6200: a menu on the radio's screen at power-on, "
         "choose with the F1–F5 keys.",
     "Język:": "Language:",
     "Łączenie…": "Connecting…",
@@ -377,7 +377,19 @@ EN = {
     "Dodaj": "Add",
     "Obrazy pobierane są z wydań projektów na GitHubie i zostają w pamięci podręcznej aplikacji.":
         "The images come from the projects' releases on GitHub and stay in the app's cache.",
-    "brak obrazów X6100 w wydaniach": "no X6100 images in the releases",
+    "brak obrazów {radio} w wydaniach": "no {radio} images in the releases",
+    "Radio:": "Radio:",
+    "Spoza GitHuba: pobierz ze strony autora, potem dodaj plik": "Not on GitHub: download it from its author's page, then add the file",
+    "Strona pobierania…": "Download page…",
+    "Dodaj pobrany plik…": "Add the downloaded file…",
+    "poweruser86: nowy system (Linux 6.18, U-Boot 2026.07), na itch.io (zapłać ile chcesz)":
+        "poweruser86: a new system (Linux 6.18, U-Boot 2026.07), on itch.io (pay what you want)",
+    "Skrypt startowy eMMC": "eMMC boot script",
+    "Doom i emulator NES są na razie tylko dla X6100.": "Doom and the NES emulator are for the X6100 only, for now.",
+    "Na liście są systemy dla {old}: {names}. Karta jest dla jednego radia. Usunąć je i robić kartę dla {new}?":
+        "The list holds systems for the {old}: {names}. A card is for one radio. Remove them and make a card for the {new}?",
+    "{name} to system dla {radio}, a karta jest dla {card}.":
+        "{name} is a system for the {radio}, and the card is for the {card}.",
     "błąd: ": "error: ",
     "Pobieranie {name} {tag}": "Downloading {name} {tag}",
     # the catalog
@@ -436,16 +448,16 @@ EN = {
     "Usuń z listy": "Remove from the list",
     "Zaawansowane: własne repozytorium GitHub": "Advanced: your own GitHub repository",
     "Dodaj repozytorium": "Add the repository",
-    "np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart X6100 (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, którym ufasz.":
-        "e.g. owner/repo, or its github.com address. The app lists the X6100 card images (.img, .img.zip, "
+    "np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart dla wybranego radia (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, którym ufasz.":
+        "e.g. owner/repo, or its github.com address. The app lists the card images for the chosen radio (.img, .img.zip, "
         ".img.xz) in that repository's releases. Add only repositories you trust.",
     "Najwyżej {n} własnych repozytoriów: usuń któreś z listy.": "At most {n} repositories of your own: remove one from the list.",
     "To nie wygląda na repozytorium GitHub. Wpisz właściciel/repozytorium, np. Guru-RF/OpenX6X00, albo jego adres z github.com.":
         "That does not look like a GitHub repository. Type owner/repo, e.g. Guru-RF/OpenX6X00, or its github.com address.",
     "Usunąć {repo} z listy? Dodane już systemy i karty zostają bez zmian.":
         "Remove {repo} from the list? Systems already added and cards already written stay as they are.",
-    "Ta kopia aplikacji nie ma w sobie U-Boota menu (x6100mb/data/u-boot-x6100-menu.bin), więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.":
-        "This copy of the app has no menu U-Boot in it (x6100mb/data/u-boot-x6100-menu.bin), so the menu on the "
+    "Ta kopia aplikacji nie ma w sobie U-Boota menu dla tego radia (x6100mb/data/u-boot-{model}-menu.bin), więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.":
+        "This copy of the app has no menu U-Boot for this radio in it (x6100mb/data/u-boot-{model}-menu.bin), so the menu on the "
         "radio would have no picture and no F1–F5 keys. Download the app from the Releases tab on GitHub (the .zip "
         "for your computer) and run it from there.",
     "Na karcie może być tylko jedna wersja IU1WXY 0.2.2 lub nowsza (z partycjami A/B): obie trzymają stan w tym samym pliku ab.env.":

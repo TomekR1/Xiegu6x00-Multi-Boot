@@ -11,7 +11,8 @@ import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import backup, devices, i18n
-from .compose import name_entries, DOOM_LOGO, DOOM_NAME, NES_LOGO, NES_NAME, MAX_ENTRIES, MAX_SECS, XIEGU_DEFAULTS, compose, resolve_extras
+from .compose import name_entries, DOOM_LOGO, DOOM_NAME, NES_LOGO, NES_NAME, MAX_ENTRIES, MAX_SECS, XIEGU_DEFAULTS, compose, resolve_extras, xiegu_defaults
+from . import models
 from .i18n import t
 from .image import SourceSystem, cache_dir, open_source
 from .writer import Progress, write_device, write_image_file
@@ -431,6 +432,7 @@ class App:
 
     def _rebuild(self):
         keep = {n: getattr(self, n).get() for n in ("timeout", "data_mb", "data_mode", "show_adv", "wait", "status")}
+        self._radio_kept = self.radio_model
         xiegu = {k: v.get() for k, v in self.xiegu_vars.items()}
         card = self.card_box.current()
         self.top.destroy()
@@ -484,8 +486,21 @@ class App:
         tk.Label(name, text=APP, bg=PAGE_BG, fg=TEXT_FG, font=_font(16, "bold")).pack(side="left")
         if app_version():
             tk.Label(name, text=app_version(), bg=PAGE_BG, fg=HINT, font=_font(11)).pack(side="left", padx=(8, 0), pady=(4, 0))
-        tk.Label(titles, text=t("Kilka systemów na jednej karcie SD dla Xiegu X6100: przy włączaniu radia menu na "
-                                "ekranie, wybór klawiszem F1–F5."), bg=PAGE_BG, fg=HINT,
+        # The radio first: what can be fetched, the menu's U-Boot and Xiegu's eMMC settings follow it
+        self.radio_model = getattr(self, "_radio_kept", None) or i18n.setting("radio") or models.DEFAULT
+        if self.radio_model not in models.MODELS:
+            self.radio_model = models.DEFAULT
+        self.radio_var = tk.StringVar(value=self.radio_model)
+        pick = tk.Frame(titles, bg=PAGE_BG)
+        pick.pack(anchor="w", pady=(4, 2))
+        tk.Label(pick, text=t("Radio:"), bg=PAGE_BG, fg=TEXT_FG, font=_font(12, "bold")).pack(side="left")
+        for key, m in models.MODELS.items():
+            tk.Radiobutton(pick, text="Xiegu " + m["label"], value=key, variable=self.radio_var,
+                           command=lambda: self.set_radio(self.radio_var.get()), bg=PAGE_BG, fg=TEXT_FG,
+                           activebackground=PAGE_BG, selectcolor=PAGE_BG, font=_font(12, "bold"),
+                           highlightthickness=0).pack(side="left", padx=(10, 0))
+        tk.Label(titles, text=t("Kilka systemów na jednej karcie SD dla Xiegu X6100 i X6200: przy włączaniu radia "
+                                "menu na ekranie, wybór klawiszem F1–F5."), bg=PAGE_BG, fg=HINT,
                  font=_font(10), wraplength=520, justify="left").pack(anchor="w")
         tk.Frame(head, bg=LINE, height=1).pack(fill="x", side="bottom")
         self._subtitle = [w for w in titles.winfo_children() if isinstance(w, tk.Label)][-1]
@@ -565,8 +580,8 @@ class App:
         self.adv = ttk.Frame(opts)
         self.xiegu_vars = {}
         labels = {"xiegu_dev": "Urządzenie mmc", "xiegu_part": "Partycja", "xiegu_kernel": "Jądro",
-                  "xiegu_fdt": "Plik .dtb", "xiegu_args": "bootargs"}
-        for i, (k, v) in enumerate(XIEGU_DEFAULTS.items()):
+                  "xiegu_fdt": "Plik .dtb", "xiegu_args": "bootargs", "xiegu_script": "Skrypt startowy eMMC"}
+        for i, (k, v) in enumerate(xiegu_defaults(self.radio_model).items()):
             ttk.Label(self.adv, text=(t(labels[k]) if k != "xiegu_args" else labels[k]) + ":").grid(row=i, column=0, sticky="w", padx=8, pady=1)
             var = tk.StringVar(value=v)
             ttk.Entry(self.adv, textvariable=var, width=52 if k == "xiegu_args" else 24).grid(
@@ -630,6 +645,37 @@ class App:
     def _wait_changed(self):
         self.timeout_box.state(["disabled"] if self.wait.get() else ["!disabled"])
         self._render()
+
+    def set_radio(self, model, ask=True):
+        """The card for another radio. Systems of the other one on the list (and the extras, X6100-only):
+        removed when the user says so (ask), else the radio stays. The eMMC entry's settings become the
+        radio's own unless they were changed by hand. The choice is kept for the next start."""
+        if model == self.radio_model:
+            return True
+        x6100_only = model != "x6100"           # Doom and the NES emulator: X6100 builds
+        other = [e for e in self.entries if e["kind"] != "xiegu"
+                 and ((e["kind"] in ("doom", "nes") or e.get("extra")) and x6100_only
+                      or e["kind"] == "sd" and not e.get("extra")
+                      and getattr(e.get("sys"), "model", None) not in (None, model))]
+        if other:
+            if not ask or not messagebox.askyesno(APP, t(
+                    "Na liście są systemy dla {old}: {names}. Karta jest dla jednego radia. Usunąć je i robić "
+                    "kartę dla {new}?", old=models.MODELS[self.radio_model]["label"],
+                    names=", ".join(e["name"] for e in other), new=models.MODELS[model]["label"])):
+                self.radio_var.set(self.radio_model)
+                return False
+            self.entries = [e for e in self.entries if not any(e is o for o in other)]
+            self.default = 0
+        old = xiegu_defaults(self.radio_model)
+        for k, v in xiegu_defaults(model).items():
+            if self.xiegu_vars[k].get().strip() == old[k]:
+                self.xiegu_vars[k].set(v)
+        self.radio_model = model
+        self.radio_var.set(model)
+        i18n.set_setting("radio", model)
+        self._update_extras()
+        self._redraw()
+        return True
 
     def _toggle_adv(self):
         if self.show_adv.get():
@@ -802,7 +848,7 @@ class App:
     def _analyse(self, path, name=None):
         def unzip(done, total):
             self.q.put(("progress", "unzip", done, total, ""))
-        raw = open_source(path, cache_dir(), unzip)
+        raw = open_source(path, cache_dir(), unzip, model=self.radio_model)
         s = SourceSystem(path, raw)
         if name:
             s.name = name
@@ -839,14 +885,32 @@ class App:
                 self._nes_img = self._photo(menu_gfx.load_logo(NES_LOGO, size=28, bg=bg))
         except Exception:
             self._doom_img = self._nes_img = None
-        ColorButton(col, "+ Doom", "secondary", self.add_doom, image=self._doom_img, pady=5).pack(fill="x")
-        ColorButton(col, t("+ Emulator NES"), "secondary", self.add_nes, image=self._nes_img,
-                    pady=5).pack(fill="x", pady=(6, 0))
-        ColorButton(col, t("Gry NES…"), "secondary", self.nes_games).pack(fill="x", pady=(6, 0))
+        b1 = ColorButton(col, "+ Doom", "secondary", self.add_doom, image=self._doom_img, pady=5)
+        b1.pack(fill="x")
+        b2 = ColorButton(col, t("+ Emulator NES"), "secondary", self.add_nes, image=self._nes_img, pady=5)
+        b2.pack(fill="x", pady=(6, 0))
+        b3 = ColorButton(col, t("Gry NES…"), "secondary", self.nes_games)
+        b3.pack(fill="x", pady=(6, 0))
         ColorButton(col, t("Przeczytaj najpierw"), "danger", self.doom_readme).pack(fill="x", pady=(6, 0))
+        self._extra_btns = (b1, b2, b3)
+        self._extra_note = ttk.Label(col, text=t("Doom i emulator NES są na razie tylko dla X6100."),
+                                     foreground=HINT, wraplength=200, justify="left")
+        self._update_extras()
+
+    def _update_extras(self):
+        """Doom and the NES emulator are X6100 builds: their buttons off for another radio"""
+        ok = self.radio_model == "x6100"
+        for b in getattr(self, "_extra_btns", ()):
+            b.state(["!disabled"] if ok else ["disabled"])
+        note = getattr(self, "_extra_note", None)
+        if note is not None:
+            if ok:
+                note.pack_forget()
+            else:
+                note.pack(anchor="w", pady=(6, 0))
 
     def add_nes(self):
-        if any(e["kind"] == "nes" for e in self.entries):
+        if self.radio_model != "x6100" or any(e["kind"] == "nes" for e in self.entries):
             return
         if len(self.entries) >= MAX_ENTRIES:
             messagebox.showwarning(APP, t("Menu ma najwyżej {n} pozycji (F1–F{n}).", n=MAX_ENTRIES))
@@ -873,7 +937,7 @@ class App:
         self._nes_win = NesGamesDialog(self, nes)
 
     def add_doom(self):
-        if any(e["kind"] == "doom" for e in self.entries):
+        if self.radio_model != "x6100" or any(e["kind"] == "doom" for e in self.entries):
             return
         if len(self.entries) >= MAX_ENTRIES:
             messagebox.showwarning(APP, t("Menu ma najwyżej {n} pozycji (F1–F{n}).", n=MAX_ENTRIES))
@@ -1178,16 +1242,16 @@ class App:
     def _plan(self, card_bytes=None, data_files=None, settings=None):
         """The card; settings (taken on Tk's thread) let a job build it in its own thread"""
         from .image import bundled_uboot_path
-        if bundled_uboot_path() is None:
+        if bundled_uboot_path(self.radio_model) is None:
             # Without the menu's own U-Boot the card would take the first image's: no picture on the
             # screen and no F keys, only the default system after the countdown (issue #6)
-            raise ValueError(t("Ta kopia aplikacji nie ma w sobie U-Boota menu (x6100mb/data/u-boot-x6100-menu.bin), "
+            raise ValueError(t("Ta kopia aplikacji nie ma w sobie U-Boota menu dla tego radia (x6100mb/data/u-boot-{model}-menu.bin), "
                                "więc menu na radiu nie miałoby obrazu ani klawiszy F1–F5. Pobierz aplikację z "
-                               "zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd."))
+                               "zakładki Releases na GitHubie (plik .zip dla swojego komputera) i uruchom ją stamtąd.", model=self.radio_model))
         timeout, data_mb, xiegu, data_mode, wait = settings or self._all_settings()
         ents = resolve_extras([dict(e) for e in self.entries])
         return compose(ents, default=self.default, timeout_s=timeout, data_mb=data_mb, card_bytes=card_bytes,
-                       xiegu=xiegu, data_mode=data_mode, wait=wait, data_files=data_files)
+                       xiegu=xiegu, data_mode=data_mode, wait=wait, data_files=data_files, model=self.radio_model)
 
     def _all_settings(self):
         return self._settings() + (self.data_mode.get(), self.wait.get())
@@ -1201,7 +1265,7 @@ class App:
             messagebox.showerror(APP, str(e))
             return
         path = filedialog.asksaveasfilename(title=t("Zapisz obraz karty"), defaultextension=".img",
-                                            initialfile="X6100-multiboot.img",
+                                            initialfile="%s-multiboot.img" % models.MODELS[self.radio_model]["label"],
                                             **({} if devices.MAC else {"filetypes": [(t("Obraz karty"), "*.img")]}))
         if not path:
             return
@@ -1396,6 +1460,14 @@ class App:
                     messagebox.showerror(APP, m[1])
                 elif m[1][0] == "added":
                     sy = m[1][1]
+                    sm = getattr(sy, "model", None)
+                    if sm and sm != self.radio_model:
+                        if not self.set_radio(sm):
+                            self.panel.rest("✕  " + t("Nie udało się"), RED)
+                            messagebox.showerror(APP, t("{name} to system dla {radio}, a karta jest dla {card}.",
+                                                        name=sy.name, radio=models.MODELS[sm]["label"],
+                                                        card=models.MODELS[self.radio_model]["label"]))
+                            continue
                     ver = getattr(sy, "version", None)
                     self.entries.append({"kind": "sd", "name": sy.name[:28], "sys": sy, "version": ver,
                                          "base": sy.name[:28] if ver else None})
@@ -1416,7 +1488,7 @@ class OnlineDialog:
         from . import catalog
         self.app, self.cat = app, catalog
         self.win = tk.Toplevel(app.root)
-        self.win.title(t("Pobierz system z internetu"))
+        self.win.title(t("Pobierz system z internetu") + " · Xiegu " + models.MODELS[app.radio_model]["label"])
         self.win.transient(app.root)
         self.rels = {}
         f = ttk.Frame(self.win)
@@ -1425,7 +1497,7 @@ class OnlineDialog:
                   font=_font(12, "bold")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
         self.vars, self.boxes = {}, {}
         own = catalog.own_sources()
-        for i, src in enumerate(catalog.SOURCES + own):
+        for i, src in enumerate(catalog.sources(app.radio_model) + own):
             r = i + 1
             ttk.Label(f, text=src["name"], font=_font(11, "bold")).grid(row=2 * r - 1, column=0, sticky="w")
             about = t("Twoje repozytorium: {repo}", repo=src["about"]) if src.get("own") else t(src["about"])
@@ -1440,6 +1512,20 @@ class OnlineDialog:
                     row=2 * r - 1, column=3, sticky="w", padx=(8, 0))
             self.vars[src["id"]], self.boxes[src["id"]] = v, (box, btn)
             threading.Thread(target=self._load, args=(src,), daemon=True).start()
+        # Systems the app cannot fetch: their page in the browser, the file then added from the disk
+        hand = catalog.manual(app.radio_model)
+        if hand:
+            mf = ttk.Frame(f)
+            mf.grid(row=80, column=0, columnspan=4, sticky="we", pady=(10, 0))
+            ttk.Label(mf, text=t("Spoza GitHuba: pobierz ze strony autora, potem dodaj plik"),
+                      font=_font(11, "bold")).grid(row=0, column=0, columnspan=3, sticky="w")
+            for k, src in enumerate(hand):
+                ttk.Label(mf, text=src["name"], font=_font(11, "bold")).grid(row=2 * k + 1, column=0, sticky="w")
+                ttk.Button(mf, text=t("Strona pobierania…"),
+                           command=lambda u=src["page"]: webbrowser.open(u)).grid(row=2 * k + 1, column=1, padx=8)
+                ttk.Button(mf, text=t("Dodaj pobrany plik…"), command=self._add_file).grid(row=2 * k + 1, column=2)
+                ttk.Label(mf, text=t(src["about"]), foreground=HINT).grid(row=2 * k + 2, column=0, columnspan=3,
+                                                                          sticky="w", pady=(0, 6))
         # Advanced: a GitHub repository of the user's choice, its releases listed like the projects above
         adv = ttk.Frame(f)
         adv.grid(row=90, column=0, columnspan=4, sticky="we", pady=(10, 0))
@@ -1451,8 +1537,8 @@ class OnlineDialog:
         ent.bind("<Return>", lambda e: self.add_repo())
         ttk.Button(adv, text=t("Dodaj repozytorium"), command=self.add_repo).grid(row=1, column=1, sticky="w",
                                                                              padx=8, pady=(4, 0))
-        ttk.Label(adv, text=t("np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart X6100 "
-                              "(.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, "
+        ttk.Label(adv, text=t("np. właściciel/repozytorium albo adres github.com. Aplikacja pokaże obrazy kart dla "
+                              "wybranego radia (.img, .img.zip, .img.xz) z wydań tego repozytorium. Dodawaj tylko repozytoria, "
                               "którym ufasz."), foreground=HINT, wraplength=560, justify="left").grid(
             row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Label(f, text=t("Obrazy pobierane są z wydań projektów na GitHubie. Lista wersji jest odświeżana "
@@ -1493,6 +1579,11 @@ class OnlineDialog:
             self.cat.remove_own_repo(src["repo"])
             self._reopen()
 
+    def _add_file(self):
+        """A system downloaded by hand: the window closes, the file is chosen as with + Card image…"""
+        self.win.destroy()
+        self.app.add_image()
+
     def _save_token(self):
         i18n.set_setting("github_token", self.token.get().strip())
         messagebox.showinfo(APP, t("Token zapisany na tym komputerze.") if self.token.get().strip()
@@ -1500,8 +1591,9 @@ class OnlineDialog:
 
     def _load(self, src):
         try:
-            rels = self.cat.releases(src)
-            err = None if rels else t("brak obrazów X6100 w wydaniach")
+            rels = self.cat.releases(src, model=self.app.radio_model)
+            err = None if rels else t("brak obrazów {radio} w wydaniach",
+                                      radio=models.MODELS[self.app.radio_model]["label"])
             since = self.cat.kept_since(src)
             if since and rels:
                 rels[0] = dict(rels[0], kept=time.strftime("%H:%M", time.localtime(since)))

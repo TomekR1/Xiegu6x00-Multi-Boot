@@ -1,6 +1,6 @@
 # Xiegu Multi Patcher
 
-Kilka systemów na jednej karcie SD dla **Xiegu X6100**. Przy włączaniu radia na ekranie
+Kilka systemów na jednej karcie SD dla **Xiegu X6100** i **X6200**. Przy włączaniu radia na ekranie
 pojawia się menu z logo każdego systemu, a system wybierasz klawiszem **F1–F5** pod ekranem.
 Bez wciśnięcia klawisza po kilku sekundach startuje system domyślny, a klawisz **POWER** w menu
 wyłącza radio. W menu może być też
@@ -28,12 +28,17 @@ w aplikacji, prosto z wydań ich autorów.
 
 ## Jak przygotować kartę
 
+Najpierw u góry okna, pod tytułem, wybierz radio: **Xiegu X6100** albo **Xiegu X6200**. Od niego zależy,
+które systemy aplikacja pokaże do pobrania. Jedna karta jest dla jednego radia.
+
 1. **+ Z internetu…**: wybierz system i wersję (najnowsza jest zaznaczona) i kliknij **Dodaj**.
    Aplikacja pobierze obraz i sprawdzi go. Możesz dodać do 5 pozycji.
    Obraz z dysku dodasz przyciskiem **+ Obraz karty…** (`.img`, `.img.zip`, `.img.xz`).
+   Systemy spoza GitHuba (np. X6200mod) są na dole tego okna: **Strona pobierania…** otwiera stronę autora,
+   a po pobraniu pliku kliknij **Dodaj pobrany plik…**.
    **Zaawansowane:** na dole tego okna możesz dopisać **własne repozytorium GitHub** (np. fork albo
    system spoza listy): wpisz `właściciel/repozytorium` albo adres z github.com. Aplikacja pokaże obrazy kart
-   X6100 z jego wydań (`.img`, `.img.zip`, `.img.xz`; obrazy dla X6200 pomija) i pobierze je jak pozostałe
+   dla wybranego radia z jego wydań (`.img`, `.img.zip`, `.img.xz`) i pobierze je jak pozostałe
    systemy, ze sprawdzeniem rozmiaru i sumy SHA-256. Lista zostaje zapisana na komputerze; **Usuń z listy**
    ją skraca. Dodawaj tylko repozytoria, którym ufasz.
 2. **+ Xiegu z eMMC**: pozycja w menu, która uruchamia oryginalny system radia.
@@ -161,6 +166,18 @@ lista gier zaczyna od ostatnio granej, a menu w grze ma ekran „Sterowanie” z
 Ustawienia: plik `nes.txt` na partycji `BOOT` (`volume=`, `rxvol=`, `aspect=2x` albo `4:3`,
 `mouse=` szybkość Zappera, `bluetooth=`, `lang=`). Dziennik: `nes-log.txt`.
 
+## Xiegu X6200
+
+Wybierz u góry okna **Xiegu X6200** albo po prostu dodaj obraz dla X6200: aplikacja zaproponuje zmianę radia.
+Obrazy X6100 i X6200 aplikacja rozpoznaje po drzewie urządzeń, a jedna karta jest dla jednego radia. Z internetu:
+OpenX6X00, CX8ANM i port R1CBU na X6200. [X6200mod](https://poweruser86.itch.io/custom-firmware-for-xiegu-x6200)
+nie jest na GitHubie: pobierz go ze strony autora i dodaj plik. Jego **INSTALL TO EMMC** uruchomione z karty
+multiboot nic nie robi (nie znajduje jądra na pierwszej partycji karty i kończy, zanim cokolwiek zapisze), więc
+do instalacji w eMMC użyj osobnej karty z samym X6200mod. Gdy jest już w eMMC, uruchomi go **Xiegu z eMMC**.
+**Xiegu z eMMC** na X6200 startuje system Xiegu tak, jak ustawia go jego instalator (najpierw skrypt `boot.scr`
+z eMMC). Doom i emulator NES są na razie tylko dla X6100. Sprawdzone na X6200 z R1CBU 0.1.2, OpenX6X00 0.3.14,
+CX8ANM 1.3.5, X6200mod beta 1.0 i systemem Xiegu.
+
 ## Systemy do pobrania w aplikacji
 
 | System | Źródło |
@@ -171,6 +188,10 @@ Ustawienia: plik `nes.txt` na partycji `BOOT` (`volume=`, `rxvol=`, `aspect=2x` 
 | 1KO125 | [TheMurusTeam/x6100_gui](https://github.com/TheMurusTeam/x6100_gui) |
 | IU1WXY (X6100 Link) | [IU1WXY/X6100-IU1WXY](https://github.com/IU1WXY/X6100-IU1WXY): oprogramowanie zamknięte; aplikacja pobiera obraz z wydań autora i kopiuje go na kartę bez zmian, zgodnie z jego [warunkami](https://github.com/IU1WXY/X6100-IU1WXY/blob/main/LICENSE) |
 | R1CBU (klasyczny) | [gdyuldin/x6100_gui](https://github.com/gdyuldin/x6100_gui) |
+| R1CBU (X6200) | [gdyuldin/x6200_gui](https://github.com/gdyuldin/x6200_gui) |
+| X6200mod (X6200, spoza GitHuba) | [poweruser86 na itch.io](https://poweruser86.itch.io/custom-firmware-for-xiegu-x6200): pobierasz sam, aplikacja otwiera stronę |
+
+OpenX6X00 i CX8ANM mają w wydaniach obrazy dla obu radiów; aplikacja bierze ten dla wybranego.
 
 Logo w menu każdy system dostaje ze swojego repozytorium. Systemy bez logo do pobrania
 (i IU1WXY, którego grafiki aplikacja nie używa) mają kafelek z nazwą.
@@ -230,7 +251,7 @@ z folderu).
 
 ## English
 
-Several systems on one SD card for the **Xiegu X6100**: at power-on the radio shows a menu with
+Several systems on one SD card for the **Xiegu X6100** and **X6200**: at power-on the radio shows a menu with
 each system's logo, and you choose with the **F1–F5** keys under the screen. Without a key the
 default system starts after a few seconds. The menu can also start Xiegu's original system from
 the radio's internal memory (eMMC); the app changes nothing there.
@@ -241,10 +262,13 @@ on Windows unpack `Xiegu-Multi-Patcher-Windows.zip` and run `Xiegu Multi Patcher
 **Step-by-step guide:** [INSTRUCTIONS.html](INSTRUCTIONS.html) (English) and [INSTRUKCJA.html](INSTRUKCJA.html) (Polish), also in every app package
 speaks English and Polish: pick the language at the top right of its window.
 
+First choose your radio at the top of the window, under its title: **Xiegu X6100** or **Xiegu X6200**.
+
 1. **+ From the internet…** fetches a system's image straight from its authors' GitHub releases
-   (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU); **+ Card image…** adds one from disk.
+   (OpenX6X00, OpenX6100, CX8ANM, 1KO125, IU1WXY, R1CBU); **+ Card image…** adds one from disk. Systems not
+   on GitHub (such as X6200mod) are at the bottom of that window, with a **Download page…** button.
    Advanced: at the bottom of that window you can add **your own GitHub repository** (owner/repo or its
-   github.com address); the X6100 card images in its releases are listed and fetched like the others.
+   github.com address); the card images in its releases for the chosen radio are listed and fetched like the others.
 2. **+ Xiegu from eMMC** adds the radio's own system.
 3. The app shows the menu just as the radio will: click a tile, then move it (**← →**), make it
    the default (★), rename it (double-click) or give it a logo of your own.
@@ -271,6 +295,26 @@ X6100 front end. No game comes with it: add your own (`.nes`, `.fds`, `.unf`, `.
 them) with **NES games…**, or later in the `NES` folder of the card's BOOT partition. The radio's
 keys and knobs, USB and Bluetooth keyboards, mice (the Zapper) and HID pads for two players; pads
 are paired and their buttons set in the emulator's own menu (GEN). Settings: `nes.txt`.
+
+**Xiegu X6200.** Tested on an X6200 with R1CBU 0.1.2, OpenX6X00 0.3.14, CX8ANM 1.3.5, X6200mod beta 1.0 and
+Xiegu's system. Choose **Xiegu X6200** at the top of the window (or just add an X6200 image: the app offers
+to switch). A card holds the systems of one radio; X6100 and X6200 images are told
+apart by their device tree. From the internet: OpenX6X00, CX8ANM and R1CBU's X6200 port
+([gdyuldin/x6200_gui](https://github.com/gdyuldin/x6200_gui)). Systems that are not on GitHub are listed at
+the bottom of that window with a **Download page…** button: download the file in the browser, then
+**Add the downloaded file…** (the same as **+ Card image…**). [X6200mod](https://poweruser86.itch.io/custom-firmware-for-xiegu-x6200)
+is one; its **INSTALL TO EMMC** does nothing when started from a multi-boot card (it finds its kernel
+missing from the card's first partition and stops before writing anything): install it to the eMMC
+from a card of its own. Once it is on the eMMC, **Xiegu from eMMC** starts it. The X6200 has the same panel, PMIC, key
+matrix and base-board power-off as the X6100, so the menu U-Boot is the same one built with the X6200's
+device tree (`MODEL=x6200 uboot/build.sh`). **Xiegu from eMMC** on the X6200 starts Xiegu's system as its
+own installer sets it up (`zImage`, `sun8i-r16-x6200.dtb` from `mmc 1:1`,
+`root=/dev/mmcblk1p2 … cma=256M`, from Xiegu's 1.0.8 update); the values are in `bootmenu.env`.
+Doom and the NES emulator are X6100 builds and are not offered for the X6200 yet.
+
+**Menu names.** An image whose file says which project it is gets the project's name (its version is
+shown in the app, not in the menu); one called just `sdcard.img` is named from what the system says
+about itself (its GUI's name and version, `/etc/openx6x00-image`, `/etc/issue`).
 
 ## Licencja
 
@@ -327,6 +371,10 @@ Obraz menu (8-bit BMP, obrócony do układu ekranu) rysuje `bmp display`, odlicz
 i teksty idą przez `vidconsole` z kodami ANSI.
 
 ### U-Boot z obsługą ekranu (`uboot/`)
+
+X6200 ma ten sam ekran, ten sam PMIC, tę samą matrycę klawiszy i to samo wyłączanie przez płytę bazową
+(0x72 na PH2/PH3, rejestr 12, bit 0x10000), więc `MODEL=x6200 uboot/build.sh` buduje ten sam U-Boot
+z drzewem urządzeń X6200 (`sun8i-r16-x6200.dts` z AetherX6200Buildroot): `uboot/out/u-boot-x6200-menu.bin`.
 
 Ekran X6100 (kontroler Sitronix ST7701S, panel JLT4013A 480×800) trzeba zainicjować sekwencją
 poleceń przez SPI, czego U-Boot z obrazów systemów nie robi. `uboot/build.sh` buduje U-Boot

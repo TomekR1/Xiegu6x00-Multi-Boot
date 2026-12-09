@@ -10,13 +10,14 @@ import zipfile
 import zlib
 
 from .fat import FatError, FatReader
+from . import models
 
 SECTOR = 512
 UBOOT_OFFSET = 8 * 1024          # Allwinner's boot ROM reads the SPL from here
 UBOOT_END = 1024 * 1024          # first partitions start at 1 MiB
 FAT_TYPES = (0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E)
 EXTENDED = (0x05, 0x0F, 0x85)
-DEFAULT_FDTFILE = "sun8i-r16-x6100.dtb"   # U-Boot's ${fdtfile} on the X6100
+DEFAULT_FDTFILE = models.MODELS[models.DEFAULT]["fdtfile"]   # U-Boot's ${fdtfile}, unless the image says another radio
 
 
 class ImageError(Exception):
@@ -159,10 +160,11 @@ def _unxz(path, cache_dir, progress=None):
     return out
 
 
-def _card_in_zip(z, imgs, path):
+def _card_in_zip(z, imgs, path, model=None):
     """The card image among several in a zip (1KO125 1.2 put two in its .zip): one that starts with a
-    partition table, the X6100's (by its name) before any other and never an X6200's, else the
-    largest; whatever the project calls its files"""
+    partition table, the radio's (by its name: the X6100's unless model says another) before any other
+    and never another radio's, else the largest; whatever the project calls its files"""
+    model = model or models.DEFAULT
     def has_table(info):
         try:
             with z.open(info) as f:
@@ -170,19 +172,21 @@ def _card_in_zip(z, imgs, path):
         except Exception:
             return False
     cards = [i for i in imgs if has_table(i)]
-    x6100 = [i for i in cards if "x6200" not in i.filename.lower()]
-    pool = x6100 or cards
+    others = [m for m in models.MODELS if m != model]
+    mine = [i for i in cards if not any(o in i.filename.lower() for o in others)]
+    pool = mine or cards
     if not pool:
         raise ImageError(f"{os.path.basename(path)}: none of the {len(imgs)} images inside the zip is a card image")
 
     def rank(i):
         n = os.path.basename(i.filename).lower()
-        return (0 if "x6100" in n else 1, 0 if "sdcard" in n or "card" in n else 1, -i.file_size)
+        return (0 if model in n else 1, 0 if "sdcard" in n or "card" in n else 1, -i.file_size)
     return sorted(pool, key=rank)[0]
 
 
-def open_source(path, cache_dir, progress=None):
-    """The raw image's path: a .zip or .xz is unpacked into cache_dir first (once)"""
+def open_source(path, cache_dir, progress=None, model=None):
+    """The raw image's path: a .zip or .xz is unpacked into cache_dir first (once). model: the radio
+    whose image to take from a .zip that holds several"""
     with open(path, "rb") as f:
         head = f.read(6)
     if head == b"\xfd7zXZ\x00":
@@ -195,7 +199,7 @@ def open_source(path, cache_dir, progress=None):
                 and not i.filename.startswith("__MACOSX/") and not os.path.basename(i.filename).startswith("._")]
         if not imgs:
             raise ImageError(f"{os.path.basename(path)}: no .img inside the zip")
-        info = imgs[0] if len(imgs) == 1 else _card_in_zip(z, imgs, path)
+        info = imgs[0] if len(imgs) == 1 else _card_in_zip(z, imgs, path, model)
         os.makedirs(cache_dir, exist_ok=True)
         st = os.stat(path)
         out = os.path.join(cache_dir, f"{os.path.basename(info.filename)}.{int(st.st_mtime)}.{st.st_size}")
@@ -235,6 +239,8 @@ class SourceSystem:
             m = re.search(rb"U-Boot SPL (\d{4}\.\d{2}[^ ]*)", spl)
             self.uboot_version = m.group(1).decode() if m else None
             self.uboot = spl if self.has_uboot else None
+            # The radio, as far as the U-Boot and the file name tell before the device tree is read
+            self.model = (models.from_bytes(spl) if self.has_uboot else None) or models.from_name(path)
 
             boots = [p for p in self.parts if p[1] in FAT_TYPES]
             if not boots:
@@ -297,6 +303,23 @@ class SourceSystem:
         if not self.root_is_ext:
             self.warnings.append("root partition is not ext2/3/4")
         self.os_release = None
+        self.version = None
+        # A file called sdcard.img says nothing: the system itself says what it is (a name that names a
+        # known project, as 1KO125's does, stays: 1KO125 carries OpenX6100's strings inside)
+        if self.root_is_ext and not getattr(self, "is_ab", False):
+            from .catalog import source_for
+            src = source_for(self.name)
+            if src is not None:
+                # named as the catalog names what it fetches: the project, and the version apart
+                m = re.search(r"v?(\d+(?:\.\d+)+)", self.name)
+                self.name, self.version = src["name"], (m.group(1) if m else None)
+            else:
+                try:
+                    found = identify(raw_path, self.root_offset)
+                except Exception:
+                    found = None
+                if found:
+                    self.name, self.version = found
 
     def _parse_ab_script(self):
         """Parse the IU1WXY 0.2.2+ A/B boot layout."""
@@ -342,6 +365,7 @@ class SourceSystem:
         self.fdt_addr = fdt.group(1)
         self.fdt_file = fdt.group(2)
         self.files = {}
+        self.model = models.from_name(self.fdt_file) or self.model
 
         # p2 is metadata compatibility only.
         # The original IU1WXY boot script dynamically selects p2 or p4.
@@ -355,7 +379,7 @@ class SourceSystem:
         args = None
         loads = {}
         boot = None
-        env = {"fdtfile": DEFAULT_FDTFILE}
+        env = {"fdtfile": models.MODELS[self.model or models.DEFAULT]["fdtfile"]}
         for l in lines:
             if not l or l.startswith("#"):
                 continue
@@ -401,12 +425,22 @@ class SourceSystem:
                 if not e or e[1]:
                     raise ImageError(f"{fname} (in the boot script) is not on the boot partition")
                 self.files[key] = fat.read_file(fname)
+        # The radio: the device tree's compatible string says it best
+        self.model = (models.from_bytes(self.files.get("fdt")) or models.from_name(self.fdt_file)
+                      or self.model)
         m = re.search(r"\broot=(\S+)", args)
         if not m:
             raise ImageError("bootargs have no root=")
-        mm = re.match(r"/dev/mmcblk0p(\d+)$", m.group(1))
+        root = m.group(1)
+        v = re.match(r"\$\{?(\w+)\}?$", root)
+        if v:
+            # a script for the card and the eMMC both (X6200mod: rootpart from ${devnum}): the card's value
+            on_card = re.findall(r"setenv\s+%s\s+(/dev/mmcblk0p\d+)" % v.group(1), text)
+            if on_card:
+                root = on_card[0]
+        mm = re.match(r"/dev/mmcblk0p(\d+)$", root)
         if not mm:
-            raise ImageError(f"root={m.group(1)}: only /dev/mmcblk0pN is supported")
+            raise ImageError(f"root={root}: only /dev/mmcblk0pN is supported")
         self.root_number = int(mm.group(1))
         self.bootargs = args
 
@@ -421,19 +455,62 @@ class SourceSystem:
             return (f"IU1WXY A/B, kernel {self.kernel_file}, dtb {self.fdt_file}, "
                     f"slot A {a} MB, slot B {b} MB, "
                     f"U-Boot {self.uboot_version or ('yes' if self.has_uboot else 'none')}")
-        return (f"kernel {self.kernel_file} ({len(self.files['kernel']) // 1024} KB), "
+        radio = f"{models.MODELS[self.model]['label']}, " if self.model else ""
+        return (radio + f"kernel {self.kernel_file} ({len(self.files['kernel']) // 1024} KB), "
                 f"dtb {self.fdt_file}, rootfs {self.root_size // mb} MB, "
                 f"U-Boot {self.uboot_version or ('yes' if self.has_uboot else 'none')}")
 
 
-def bundled_uboot_path():
-    """The menu's own U-Boot (uboot/build.sh: sets up the X6100 screen), if this build carries it"""
+# What a system calls itself, from its root filesystem: (regex on a string in its GUI program, name or
+# None for the regex's first group, the group with the version); first match wins
+_GUI_NAMES = [
+    (rb"^(OpenX6X00(?:-[A-Za-z0-9]+)?) - v(\d+(?:\.\d+)+)$", None, 2),      # OpenX6X00, its CX8ANM edition
+    (rb"^(OpenX6100) [\w ]*?v(\d+(?:\.\d+)+)$", None, 2),                   # OpenX6100 (its ADIF program name)
+    (rb"^X6[12]00 de (R1CBU) v(\d+(?:\.\d+)+)$", None, 2),                    # R1CBU's GUI, X6100 and X6200 ports
+    (rb"^([A-Za-z0-9][\w-]{1,24}) - v(\d+(?:\.\d+)+)$", None, 2),            # another of OpenX6X00's kind
+]
+_GUI_PROGRAMS = ("/usr/sbin/x6100_gui", "/usr/sbin/x6200_gui", "/usr/bin/x6100_gui", "/usr/bin/x6200_gui")
+
+
+def identify(raw_path, root_offset):
+    """(name, version or None) a system gives itself in its root filesystem, or None: the name and
+    version its GUI program shows, else what /etc/openx6x00-image or /etc/issue say"""
+    from .ext4 import Ext4
+    with open(raw_path, "rb") as f:
+        fs = Ext4(f, root_offset)
+        strings = []
+        for prog in _GUI_PROGRAMS:
+            data = fs.read(prog)
+            if data:
+                strings += re.findall(rb"[\x20-\x7e]{6,60}", data)
+        return name_from(strings, fs.read("/etc/openx6x00-image"), fs.read("/etc/issue"))
+
+
+def name_from(strings, openx6x00_image=None, issue=None):
+    """identify()'s rules on what it read: the GUI program's strings, /etc/openx6x00-image, /etc/issue"""
+    for pat, name, ver in _GUI_NAMES:
+        rx = re.compile(pat)
+        for st in strings:
+            m = rx.match(st)
+            if m:
+                return (name or m.group(1).decode()), m.group(ver).decode()
+    if openx6x00_image:
+        kv = dict(l.split("=", 1) for l in openx6x00_image.decode("utf-8", "replace").splitlines() if "=" in l)
+        return "OpenX6X00", kv.get("version")
+    m = re.search(rb"\bde (\w+)", issue or b"")
+    if m:
+        return m.group(1).decode(), None
+    return None
+
+
+def bundled_uboot_path(model=None):
+    """The menu's own U-Boot for the radio (uboot/build.sh: sets up its screen), if this build carries it"""
     import sys
     bases = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")]
     if hasattr(sys, "_MEIPASS"):
         bases.insert(0, os.path.join(sys._MEIPASS, "x6100mb", "data"))
     for b in bases:
-        p = os.path.join(b, "u-boot-x6100-menu.bin")
+        p = os.path.join(b, models.MODELS[model or models.DEFAULT]["uboot"])
         if os.path.isfile(p):
             return p
     return None
@@ -454,6 +531,7 @@ class UBoot:
         m = re.search(rb"U-Boot SPL (\d{4}\.\d{2}[^ ]*)", data)
         self.uboot_version = (m.group(1).decode() if m else "?") + " (menu, ekran)"
         self.path = path
+        self.model = models.from_bytes(data)
 
 
 def cache_dir():
