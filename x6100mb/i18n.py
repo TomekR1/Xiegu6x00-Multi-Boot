@@ -379,6 +379,7 @@ EN = {
         "The images come from the projects' releases on GitHub and stay in the app's cache.",
     "brak obrazów {radio} w wydaniach": "no {radio} images in the releases",
     "Radio:": "Radio:",
+    "Skrypt startowy eMMC": "eMMC boot script",
     "Doom i emulator NES są na razie tylko dla X6100.": "Doom and the NES emulator are for the X6100 only, for now.",
     "Na liście są systemy dla {old}. Karta jest dla jednego radia: usuń je, zanim wybierzesz {new}.":
         "The list holds systems for the {old}. A card is for one radio: remove them before choosing the {new}.",

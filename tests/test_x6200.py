@@ -65,6 +65,11 @@ class ModelTest(unittest.TestCase):
         # Xiegu's X6200 system: its own kernel calls the eMMC mmcblk1 and takes cma=256M
         self.assertIn('setenv xiegu_fdt "sun8i-r16-x6200.dtb"', plan.script)
         self.assertIn("root=/dev/mmcblk1p2 rootwait cma=256M", plan.script)
+        self.assertIn('setenv xiegu_script "boot.scr"', plan.script)
+        xiegu = next(l for l in plan.script.splitlines() if l.startswith("setenv bm_boot3 "))
+        # quiet while it loads: the screen only after both ways failed
+        self.assertTrue(xiegu.startswith("setenv bm_boot3 'setenv stdout serial; "))
+        self.assertLess(xiegu.index("source ${scriptaddr}"), xiegu.index("vidconsole"))
         out = os.path.join(self.tmp, "out.img")
         write_image_file(plan, out)
         with open(out, "rb") as f:

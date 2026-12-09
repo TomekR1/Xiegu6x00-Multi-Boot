@@ -375,7 +375,14 @@ def menu_script(entries, default, timeout_s, title=None, gfx=False, ansi=False, 
     for i, e in enumerate(entries):
         n = i + 1
         if e["kind"] == "xiegu":
-            cmd = ('setenv stdout serial,vidconsole; setenv bootargs ${xiegu_args}; '
+            # Quietly (U-Boot's lines would be drawn over the picture): the eMMC's own boot script when
+            # xiegu_script names one (the system starts just as it does without the card), else its
+            # kernel and device tree; the screen only for what went wrong
+            cmd = ('setenv stdout serial; '
+                   'if test -n "${xiegu_script}"; then '
+                   'if fatload mmc ${xiegu_dev}:${xiegu_part} ${scriptaddr} ${xiegu_script}; then '
+                   'setenv fdtfile ${xiegu_fdt}; source ${scriptaddr}; fi; fi; '
+                   'setenv bootargs ${xiegu_args}; '
                    'if fatload mmc ${xiegu_dev}:${xiegu_part} 0x46000000 ${xiegu_kernel}; then '
                    'if fatload mmc ${xiegu_dev}:${xiegu_part} 0x49000000 ${xiegu_fdt}; then '
                    'setenv stdout serial; bootz 0x46000000 - 0x49000000; fi; fi; setenv stdout serial,vidconsole; '

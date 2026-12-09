@@ -576,7 +576,7 @@ class App:
         self.adv = ttk.Frame(opts)
         self.xiegu_vars = {}
         labels = {"xiegu_dev": "Urządzenie mmc", "xiegu_part": "Partycja", "xiegu_kernel": "Jądro",
-                  "xiegu_fdt": "Plik .dtb", "xiegu_args": "bootargs"}
+                  "xiegu_fdt": "Plik .dtb", "xiegu_args": "bootargs", "xiegu_script": "Skrypt startowy eMMC"}
         for i, (k, v) in enumerate(xiegu_defaults(self.radio_model).items()):
             ttk.Label(self.adv, text=(t(labels[k]) if k != "xiegu_args" else labels[k]) + ":").grid(row=i, column=0, sticky="w", padx=8, pady=1)
             var = tk.StringVar(value=v)

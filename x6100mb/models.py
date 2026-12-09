@@ -20,6 +20,7 @@ MODELS = {
             "xiegu_kernel": "zImage",
             "xiegu_fdt": "sun8i-r16-x6100.dtb",
             "xiegu_args": "console=ttyS0,115200 root=/dev/mmcblk2p2 rootwait panic=10 fbcon=rotate:3 video=VGA:480x800",
+            "xiegu_script": "",
         },
     },
     "x6200": {
@@ -37,6 +38,9 @@ MODELS = {
             "xiegu_kernel": "zImage",
             "xiegu_fdt": "sun8i-r16-x6200.dtb",
             "xiegu_args": "console=ttyS0,115200 root=/dev/mmcblk1p2 rootwait cma=256M panic=10 fbcon=rotate:3 video=VGA:480x800",
+            # its own boot.scr first (it loads logo.bmp, zImage and ${fdtfile} from mmc 1:1), the values above
+            # when it is not there or does not start
+            "xiegu_script": "boot.scr",
         },
     },
 }
