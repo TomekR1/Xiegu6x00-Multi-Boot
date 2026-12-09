@@ -34,7 +34,7 @@ for o in VIDEO_LCD_ST7701S_X6100 CONSOLE_ROTATION VIDEO_FONT_16X32 CMD_GPIO VIDE
     grep -q "^CONFIG_$o=y" .config || { echo "CONFIG_$o not set"; exit 1; }
 done
 make -s -j"$(nproc)"
-strings u-boot.dtb | grep -q "xiegu,$MODEL" || { echo "not the $MODEL device tree"; exit 1; }
+grep -a -q "xiegu,$MODEL" u-boot.dtb || { echo "not the $MODEL device tree"; exit 1; }
 cp u-boot-sunxi-with-spl.bin "$HERE/out/u-boot-$MODEL-menu.bin"
 strings "$HERE/out/u-boot-$MODEL-menu.bin" > "$W/strings.txt"; grep -m1 "U-Boot SPL" "$W/strings.txt"
 grep -q "X6100 POWER key" "$W/strings.txt" || { echo "no pek command"; exit 1; }
